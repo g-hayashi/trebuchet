@@ -1,3 +1,4 @@
+import { BLUE_DEDUCTION_2027_FROM } from "../seed/tax-parameters.ts";
 import type { TaxParameter, TaxParameterKey } from "../types.ts";
 import { resolveTaxParameter } from "./tax-parameters.ts";
 
@@ -26,19 +27,14 @@ const TIER_KEY: Record<DeductionTier, TaxParameterKey> = {
 };
 
 /**
- * 区分の要件が変わる日（令和9年分以後。令和8年法律第12号による租税特別措置法25条の2の改正）。
- * 上限額は税制の値（seed）で持ち、ここでは要件の組み合わせだけを切り替える。
- * 出典: https://www.nta.go.jp/taxes/shiraberu/shinkoku/kojin_jigyo/0026007-003_02.pdf
- */
-const REQUIREMENTS_2027_FROM = "2027-01-01";
-
-/**
  * 青色申告特別控除の上限額（research R9）。回答がなければ undefined（0 として計算しない）。
  * 正規の簿記・BS と PL の添付・期限内の申告（前の3つ）を前提に、
  * - 令和8年分まで: e-Tax か優良な電子帳簿が真なら max（65万）、前の3つだけなら standard（55万）
  * - 令和9年分から: e-Tax と優良な電子帳簿（またはデジタルシームレス保存）が真なら max（75万）、
  *   e-Tax だけなら standard（65万）。e-Tax がなければ電子帳簿があっても basic（10万）
- * それ以外は basic。上限額は date（年度末日など）時点の税制の値から決める
+ * それ以外は basic。上限額は date（年度末日など）時点の税制の値から決める。
+ * 要件の切り替えの日は、控除額の行の effectiveFrom と同じ `BLUE_DEDUCTION_2027_FROM`（seed）。
+ * 出典: https://www.nta.go.jp/taxes/shiraberu/shinkoku/kojin_jigyo/0026007-003_02.pdf
  */
 export function blueDeductionCap(
   answers: DeductionRequirementAnswers | null | undefined,
@@ -52,7 +48,7 @@ export function blueDeductionCap(
   if (!answers.filedOnTime) unmet.push("期限内の申告");
   const basic3 = unmet.length === 0;
   let tier: DeductionTier;
-  if (date >= REQUIREMENTS_2027_FROM) {
+  if (date >= BLUE_DEDUCTION_2027_FROM) {
     if (!answers.eTax) unmet.push("e-Tax での送信");
     if (!answers.electronicBooks) unmet.push("優良な電子帳簿の保存またはデジタルシームレス保存");
     tier = basic3 && answers.eTax ? (answers.electronicBooks ? "max" : "standard") : "basic";

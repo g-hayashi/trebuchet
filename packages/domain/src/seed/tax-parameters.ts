@@ -12,6 +12,12 @@ const NTA_SCANNER_QA =
 const MOF_FY2026 = "https://www.mof.go.jp/tax_policy/tax_reform/outline/fy2026/08taikou_03.htm";
 
 /**
+ * 令和9年分以後の青色申告特別控除の改正（令和8年法律第12号。租税特別措置法25条の2）の適用開始日。
+ * 控除額の行の `effectiveFrom` と、区分の要件の切り替え（`blue-return/deduction.ts`）が同じ日を使う
+ */
+export const BLUE_DEDUCTION_2027_FROM = "2027-01-01";
+
+/**
  * 税制の値の正本（Constitution VI、research R3、data-model §1.1）。
  * DB へはマイグレーション（0004 から。行を足すたびに新しいマイグレーション）で投入する（一致を db のテストで確認）。
  * 基準額 40万円の個人への適用開始日は 2100 の注の括弧書きと大綱からの読み取り（確度 medium）。
@@ -64,21 +70,21 @@ export const TAX_PARAMETERS: readonly TaxParameter[] = [
   // 最大 = e-Tax ＋ 優良な電子帳簿またはデジタルシームレス保存で75万、標準 = e-Tax で65万、それ以外は10万
   {
     key: "BLUE_DEDUCTION_MAX",
-    effectiveFrom: "2027-01-01",
+    effectiveFrom: BLUE_DEDUCTION_2027_FROM,
     effectiveTo: null,
     value: 750_000,
     sourceUrl: NTA_BLUE_75,
   },
   {
     key: "BLUE_DEDUCTION_STANDARD",
-    effectiveFrom: "2027-01-01",
+    effectiveFrom: BLUE_DEDUCTION_2027_FROM,
     effectiveTo: null,
     value: 650_000,
     sourceUrl: NTA_BLUE_75,
   },
   {
     key: "BLUE_DEDUCTION_BASIC",
-    effectiveFrom: "2027-01-01",
+    effectiveFrom: BLUE_DEDUCTION_2027_FROM,
     effectiveTo: null,
     value: 100_000,
     sourceUrl: NTA_BLUE_75,

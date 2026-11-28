@@ -86,6 +86,30 @@ describe("blueDeductionCap（令和9年分以後。令和8年法律第12号）",
     }
   });
 
+  // 国税庁のチラシの表（複式簿記・添付・期限内を満たす前提）を、実装と同じ式に頼らず固定する
+  const first3 = { doubleEntry: true, statementsAttached: true, filedOnTime: true };
+  it.each([
+    ["e-Tax と優良な電子帳簿", { eTax: true, electronicBooks: true }, "max", 750_000],
+    ["e-Tax だけ", { eTax: true, electronicBooks: false }, "standard", 650_000],
+    ["優良な電子帳簿だけ（書面）", { eTax: false, electronicBooks: true }, "basic", 100_000],
+    ["どちらもない（書面）", { eTax: false, electronicBooks: false }, "basic", 100_000],
+  ] as const)("%s → %s %d円", (_label, electronic, tier, cap) => {
+    expect(blueDeductionCap({ ...first3, ...electronic }, DATE_2027, TAX_PARAMETERS)).toMatchObject(
+      { tier, cap },
+    );
+  });
+
+  it.each(["doubleEntry", "statementsAttached", "filedOnTime"] as const)(
+    "%s を満たさなければ、e-Tax と電子帳簿があっても10万",
+    (missing) => {
+      const a = { ...first3, eTax: true, electronicBooks: true, [missing]: false };
+      expect(blueDeductionCap(a, DATE_2027, TAX_PARAMETERS)).toMatchObject({
+        tier: "basic",
+        cap: 100_000,
+      });
+    },
+  );
+
   it("書面の申告は、優良な電子帳簿があっても10万（55万の区分はない）", () => {
     const paper = { ...answersFromBits(7), electronicBooks: true };
     expect(blueDeductionCap(paper, DATE_2027, TAX_PARAMETERS)).toMatchObject({
