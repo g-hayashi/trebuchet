@@ -60,8 +60,9 @@ apps/server ──→ packages/schema
 
 ## 開発の進め方
 
-全機能（001〜）の `tasks.md` に共通のルール。**各規則の詳細（関数名、置き場所、例外の扱い）は [docs/development.md](docs/development.md)**。各 `tasks.md` の「全タスク共通のルール」は、これに従うことと、その機能に固有の規則だけを書く。
+全機能に共通のルール。**各規則の詳細（関数名、置き場所、例外の扱い）は [docs/development.md](docs/development.md)**。
 
+- **2026-11-28 からは PR 単位で進める**（Spec Kit と `tasks.md` は使わない）。PR の説明に目的・受け入れの条件・触る INV・互換性・検証を書き、新しい画面・API・データを足す機能は最初のコミットで `docs/features/<NNN>-*.md`（015 から）を足す。詳細は docs/development.md の「PR 単位の進め方」。
 - **テストを先に書く（TDD）**（Constitution V）。失敗するテストを確認してから実装する。
 - **複数回書くユースケースは `TenantUnitOfWork` の中で書く**。fn が `err` か例外で全部巻き戻る。ルートで `db.transaction` を張らず、UnitOfWork を別の `run` の中から呼ばない。
 - **監査の記録は `auditEntry`（domain の `audit.ts`）で作る**。
@@ -81,8 +82,8 @@ apps/server ──→ packages/schema
 - **マイグレーション**: `drizzle-kit generate` の後、新しい表の `);` を `) STRICT;` に置き換える（001/R2、001/T024）。トリガー・ビュー・部分 UNIQUE は `--custom` の手書きの SQL。
 - **公開済みで利用者がいる**（2026-11-16 から）。更新した版で、前の版のデータ（DB・証憑・`.tbk`・`localStorage`）が開けない・エラーになる・消える変更をしない。マイグレーションは足すだけ（適用済みのファイルを書き換えない・消さない）で、既存の行があっても通す。読む形式を変えるときは旧形式の読み込みを残し、旧版のデータを新版で開くテストを足す。機能・画面・API の削除と大きな振る舞いの変更は、利用者の承認を得てから。詳細は [docs/development.md](docs/development.md) の「互換性」。
 - **部下（サブエージェント）への指示**: 担当のプロジェクトのテストだけを実行させる（`pnpm vitest run --project <name>`）。整形は触ったファイルだけ、変更は Edit / Write で行う。全体の検証は最後にメインが 1 回行う。
-- **コミットメッセージは Conventional Commits**（タスク ID を入れる）。
-- **tasks.md は 1 タスク 1 行を 500 字程度までにする**。細部は research・data-model・contracts の節に置き、節の番号で参照する。
+- **コミットメッセージは Conventional Commits**（Spec Kit の機能ではタスク ID を入れる）。
+- **tasks.md は 1 タスク 1 行を 500 字程度までにする**（Spec Kit で進める機能）。細部は research・data-model・contracts の節に置き、節の番号で参照する。
 
 ## 機能ごとの文書
 
@@ -128,14 +129,14 @@ apps/server ──→ packages/schema
 
 ## 仕様と文書
 
-- Spec Kit の成果物は `specs/<NNN-feature>/`（001〜011、013、014）に置く: `spec.md`、`plan.md`、`research.md`、`data-model.md`、`quickstart.md`、`tasks.md`、`contracts/`、`checklists/`。例外: 008 は `design.md` と `tasks.md` だけ、012 は `docs/features/012-app-manual.md` だけ（`specs/` にない）。完了した機能の `tasks.md` と `checklists/` は記録として残す。
+- Spec Kit で進めた機能（014 まで）の成果物は `specs/<NNN-feature>/`（001〜011、013、014）にある: `spec.md`、`plan.md`、`research.md`、`data-model.md`、`quickstart.md`、`tasks.md`、`contracts/`、`checklists/`。例外: 008 は `design.md` と `tasks.md` だけ、012 は `docs/features/012-app-manual.md` だけ（`specs/` にない）。完了した機能の `tasks.md` と `checklists/` は記録として残す。
 - **番号は機能ごとに振り直される**（research の R、タスクの T）。他の機能の番号を指すときは `001/R6`、`005/T024` の形で機能の番号をつける。不変条件の INV だけは通し番号（`specs/INVARIANTS.md`）。
 - Spec Kit のテンプレート、スクリプト、憲法（`.specify/memory/constitution.md`）は `.specify/` に置く。
 - Spec Kit のスキルは、Claude Code 用が `.claude/skills/speckit-*`、GitHub Copilot CLI 用が `.github/skills/speckit-*` にある。どちらも `uvx --from git+https://github.com/github/spec-kit.git@v1.2.1 specify integration upgrade <claude|copilot>` で更新する（手で片方だけを直さない）。
 - Claude Code は、CLAUDE.md がないときにこの AGENTS.md を読む。リポジトリに CLAUDE.md を作らない（作る場合は `@AGENTS.md` を取り込む）。`work/` と `data/` の読み取りは `.claude/settings.json` で拒否している。
 - 設計判断は `docs/adr/` に ADR として書く（`NNNN-短い名前.md`、番号は連番。書式は `0001-sqlite-driver.md`）。状態は「採用」か「置き換え: ADR NNNN」。置き換えるときは、古い ADR の状態を書き換え、新しい ADR の「関連」に古い番号を書く。
 - 要件の一覧と各要件の状態は `docs/requirements.md`。
-- **機能の置き場所と固有の規則は `docs/features/<NNN-feature>.md`**（ファイル名は `specs/` と同じ）。新しい機能では AGENTS.md に節を足さず、`docs/features/` に文書を足して「機能ごとの文書」の表に 1 行を足す。機能をまたぐ規則だけを「機能をまたいで守る規則」に書く（AGENTS.md は毎回の文脈に入るので短く保つ）。完了した機能の古い `tasks.md`・plan の「AGENTS.md の〇〇（00N）の節」は、今の `docs/features/00N-*.md` を指す。
+- **機能の置き場所と固有の規則は `docs/features/<NNN-feature>.md`**（014 までは `specs/` と同じ名前。015 からは `specs/` を作らない）。新しい機能では AGENTS.md に節を足さず、`docs/features/` に文書を足して「機能ごとの文書」の表に 1 行を足す。機能をまたぐ規則だけを「機能をまたいで守る規則」に書く（AGENTS.md は毎回の文脈に入るので短く保つ）。完了した機能の古い `tasks.md`・plan の「AGENTS.md の〇〇（00N）の節」は、今の `docs/features/00N-*.md` を指す。
 - 引き継ぎメモはリポジトリにコミットしない（`.tmp/` に置く）。
 - AGENTS.md は憲法と矛盾させない。
 
