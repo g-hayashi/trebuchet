@@ -2,6 +2,8 @@ import type { TaxParameter } from "../types.ts";
 
 const NTA_2100 = "https://www.nta.go.jp/taxes/shiraberu/taxanswer/shotoku/2100.htm";
 const NTA_2072 = "https://www.nta.go.jp/taxes/shiraberu/taxanswer/shotoku/2072.htm";
+/** 国税庁「75万円の青色申告特別控除を適用しましょう！【令和9年分確定申告から適用】」（令和8年8月） */
+const NTA_BLUE_75 = "https://www.nta.go.jp/taxes/shiraberu/shinkoku/kojin_jigyo/0026007-003_02.pdf";
 const NTA_2795 = "https://www.nta.go.jp/taxes/shiraberu/taxanswer/gensen/2795.htm";
 const NTA_DEFENSE_WITHHOLDING_QA = "https://www.nta.go.jp/publication/pamph/pdf/0026005-024_03.pdf";
 const NTA_SHITSUGI_OPENING_COST = "https://www.nta.go.jp/law/shitsugi/shotoku/04/08.htm";
@@ -10,10 +12,15 @@ const NTA_SCANNER_QA =
 const MOF_FY2026 = "https://www.mof.go.jp/tax_policy/tax_reform/outline/fy2026/08taikou_03.htm";
 
 /**
+ * 令和9年分以後の青色申告特別控除の改正（令和8年法律第12号。租税特別措置法25条の2）の適用開始日。
+ * 控除額の行の `effectiveFrom` と、区分の要件の切り替え（`blue-return/deduction.ts`）が同じ日を使う
+ */
+export const BLUE_DEDUCTION_2027_FROM = "2027-01-01";
+
+/**
  * 税制の値の正本（Constitution VI、research R3、data-model §1.1）。
- * DB へはマイグレーション 0003_tax_return で投入する（一致を db のテストで確認）。
+ * DB へはマイグレーション（0004 から。行を足すたびに新しいマイグレーション）で投入する（一致を db のテストで確認）。
  * 基準額 40万円の個人への適用開始日は 2100 の注の括弧書きと大綱からの読み取り（確度 medium）。
- * 令和9年分以後の控除の改正は、法令の確定後に適用終了日つきで行を足す（この機能では入れない）。
  */
 export const TAX_PARAMETERS: readonly TaxParameter[] = [
   {
@@ -41,23 +48,46 @@ export const TAX_PARAMETERS: readonly TaxParameter[] = [
   {
     key: "BLUE_DEDUCTION_MAX",
     effectiveFrom: "2020-01-01",
-    effectiveTo: null,
+    effectiveTo: "2026-12-31",
     value: 650_000,
     sourceUrl: NTA_2072,
   },
   {
     key: "BLUE_DEDUCTION_STANDARD",
     effectiveFrom: "2020-01-01",
-    effectiveTo: null,
+    effectiveTo: "2026-12-31",
     value: 550_000,
     sourceUrl: NTA_2072,
   },
   {
     key: "BLUE_DEDUCTION_BASIC",
     effectiveFrom: "2020-01-01",
-    effectiveTo: null,
+    effectiveTo: "2026-12-31",
     value: 100_000,
     sourceUrl: NTA_2072,
+  },
+  // 令和9年分以後（令和8年法律第12号。租税特別措置法25条の2）。55万の区分はなくなり、
+  // 最大 = e-Tax ＋ 優良な電子帳簿またはデジタルシームレス保存で75万、標準 = e-Tax で65万、それ以外は10万
+  {
+    key: "BLUE_DEDUCTION_MAX",
+    effectiveFrom: BLUE_DEDUCTION_2027_FROM,
+    effectiveTo: null,
+    value: 750_000,
+    sourceUrl: NTA_BLUE_75,
+  },
+  {
+    key: "BLUE_DEDUCTION_STANDARD",
+    effectiveFrom: BLUE_DEDUCTION_2027_FROM,
+    effectiveTo: null,
+    value: 650_000,
+    sourceUrl: NTA_BLUE_75,
+  },
+  {
+    key: "BLUE_DEDUCTION_BASIC",
+    effectiveFrom: BLUE_DEDUCTION_2027_FROM,
+    effectiveTo: null,
+    value: 100_000,
+    sourceUrl: NTA_BLUE_75,
   },
   // 009: 一括償却資産（取得日で解決する）と開業費（開業日で解決する）。研究 R13。
   // 適用開始日は法令の施行日ではなく、009 が扱う期間（2007-04-01 以後の取得）の始め

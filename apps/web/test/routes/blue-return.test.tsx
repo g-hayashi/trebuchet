@@ -414,6 +414,44 @@ describe("控除の要件の回答のダイアログ（FR-044）", () => {
     expect(within(dialog).getByRole("checkbox", { name: /優良な電子帳簿/ })).not.toBeChecked();
     expect(within(dialog).queryByText("満たしていない要件")).not.toBeInTheDocument();
   });
+
+  it("電子帳簿の質問は、令和8年分までは優良な電子帳簿だけを尋ねる（デジタルシームレス保存は出さない）", async () => {
+    mockApi({
+      [`GET ${YEAR_API}`]: () => ok({ blueReturn: blueReturn() }),
+      [`GET ${ANSWERS}`]: () => ok({ answers: null, cap: null }),
+    });
+    const user = userEvent.setup();
+    renderYear();
+    const dialog = await openDialog(user);
+    expect(
+      await within(dialog).findByRole("checkbox", {
+        name: "優良な電子帳簿の保存の要件を満たしている",
+      }),
+    ).toBeInTheDocument();
+    expect(within(dialog).queryByText(/デジタルシームレス/)).not.toBeInTheDocument();
+    expect(within(dialog).queryByText(/前々年/)).not.toBeInTheDocument();
+  });
+
+  it("令和9年分からは、デジタルシームレス保存も含めて尋ね、前々年の収入による除外は判定しないと知らせる", async () => {
+    mockApi({
+      [`GET ${ENTITY}/blue-return/2027`]: () => ok({ blueReturn: blueReturn() }),
+      [`GET ${ENTITY}/blue-return/2027/deduction-answers`]: () => ok({ answers: null, cap: null }),
+    });
+    const user = userEvent.setup();
+    renderRoute(YearRoute, {
+      path: "/e/$entityId/blue-return/$year/",
+      url: "/e/e1/blue-return/2027",
+    });
+    const dialog = await openDialog(user);
+    expect(
+      await within(dialog).findByRole("checkbox", {
+        name: /優良な電子帳簿の保存.*デジタルシームレス保存/,
+      }),
+    ).toBeInTheDocument();
+    expect(
+      within(dialog).getByText(/前々年の収入が 1,000 万円を超えると.*このアプリは判定しません/),
+    ).toBeInTheDocument();
+  });
 });
 
 describe("決算書の3ページ（減価償却費の計算）", () => {

@@ -11,8 +11,8 @@ const at = (key: TaxParameter["key"], date: string) =>
   resolveTaxParameter(key, date, TAX_PARAMETERS)?.value;
 
 describe("TAX_PARAMETERS の seed（research R3）", () => {
-  it("20行（003 の 6 行、009 の 4 行、010 の 4 行、013 の 6 行）で、すべて出典 URL を持つ", () => {
-    expect(TAX_PARAMETERS).toHaveLength(20);
+  it("23行（003 の 6 行、009 の 4 行、010 の 4 行、013 の 6 行、令和9年分の控除の 3 行）で、すべて出典 URL を持つ", () => {
+    expect(TAX_PARAMETERS).toHaveLength(23);
     for (const p of TAX_PARAMETERS) {
       expect(p.sourceUrl).toMatch(/^https:\/\//);
       expect(p.value).toBeGreaterThan(0);
@@ -22,6 +22,15 @@ describe("TAX_PARAMETERS の seed（research R3）", () => {
   it("(key, effectiveFrom) は重複しない（PK）", () => {
     const keys = TAX_PARAMETERS.map((p) => `${p.key}|${p.effectiveFrom}`);
     expect(new Set(keys).size).toBe(keys.length);
+  });
+  it("同じ key の適用期間は重ならない（ある日の値は 1 つに決まる）", () => {
+    for (const a of TAX_PARAMETERS) {
+      for (const b of TAX_PARAMETERS) {
+        if (a === b || a.key !== b.key || a.effectiveFrom > b.effectiveFrom) continue;
+        expect(a.effectiveTo, `${a.key} ${a.effectiveFrom} と ${b.effectiveFrom}`).not.toBeNull();
+        expect((a.effectiveTo as string) < b.effectiveFrom).toBe(true);
+      }
+    }
   });
 });
 

@@ -1441,6 +1441,43 @@ export const manualArticles: ManualArticle[] = [
     caption:
       "リモートの設定。①Tailscaleの状態 ②接続設定。ペアリングのURLやQRコードは掲載しません。",
   },
+  {
+    id: "tax-parameters",
+    category: "アプリの設定",
+    title: "税制の値と出典を確かめる",
+    summary: "アプリが計算に使う税制の値と、適用の期間、出典を確認します。",
+    paths: ["/settings/tax-parameters"],
+    sources: [
+      "apps/web/src/features/tax-parameters",
+      "apps/web/src/routes/settings/tax-parameters.tsx",
+      "apps/server/src/routes/tax-parameters.ts",
+    ],
+    start: "「設定」→「税制の値」。",
+    prerequisite: "特にありません。申告する年分を決めておきます。",
+    steps: [
+      [
+        "収録している値と出典を確かめる",
+        "「収録している値」の表で、項目ごとの適用の期間と値を確かめます。出典のリンクから、国税庁などの原典を開いて照らし合わせます。",
+      ],
+    ],
+    cautions: [
+      "収録している値は、税務の助言ではなく、申告内容が正しいことの保証でもありません。申告の前に出典で確かめてください。",
+      "期限なしの値は、改正が入るまで古い値を使い続けます。収録した値が、改正に追いついていないことがあります。",
+    ],
+    faq: [
+      [
+        "値が古いときも決算書は作れるか",
+        "作れます。ただし収録した値が、その年分の改正に追いついていないことがあります。出典で確かめてください。",
+      ],
+      [
+        "値を自分で変えられるか",
+        "この画面は確認用で、値は変えられません。改正への対応は、アプリの更新で行われます。",
+      ],
+    ],
+    related: ["blue-return", "backup"],
+    image: "tax-parameters",
+    caption: "税制の値。収録している値と、適用の期間、出典。申告する年分の値を確かめます。",
+  },
 ];
 
 export function articleForPath(pathname: string): ManualArticle | undefined {

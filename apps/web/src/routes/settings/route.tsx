@@ -9,6 +9,7 @@ const SETTINGS_NAV = [
   { label: "バックアップ", to: "/settings/backup" },
   { label: "AI", to: "/settings/ai" },
   { label: "リモート", to: "/settings/remote" },
+  { label: "税制の値", to: "/settings/tax-parameters" },
 ] as const;
 
 function SettingsLayout() {

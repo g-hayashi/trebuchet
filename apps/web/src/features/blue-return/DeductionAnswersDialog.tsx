@@ -17,12 +17,21 @@ import { SaveNotice } from "@/components/ui/save-notice";
 import { formatYen } from "@/lib/format";
 import { blueReturnKeys, deductionAnswersQuery, putDeductionAnswers } from "./api";
 
-const QUESTIONS: { key: keyof DeductionAnswersInput; label: string }[] = [
+/** 令和9年分からは、優良な電子帳簿の代わりにデジタルシームレス保存でも最上位の区分になる（判定は API。文言だけ合わせる） */
+const DIGITAL_SEAMLESS_FROM_YEAR = 2027;
+
+const questions = (year: string): { key: keyof DeductionAnswersInput; label: string }[] => [
   { key: "doubleEntry", label: "正規の簿記の原則（複式簿記）で記帳している" },
   { key: "statementsAttached", label: "貸借対照表と損益計算書を確定申告書に添付する" },
   { key: "filedOnTime", label: "期限内に申告する" },
   { key: "eTax", label: "e-Tax で申告データを送信する" },
-  { key: "electronicBooks", label: "優良な電子帳簿の保存の要件を満たしている" },
+  {
+    key: "electronicBooks",
+    label:
+      Number(year) >= DIGITAL_SEAMLESS_FROM_YEAR
+        ? "優良な電子帳簿の保存またはデジタルシームレス保存の要件を満たしている"
+        : "優良な電子帳簿の保存の要件を満たしている",
+  },
 ];
 
 const NONE: DeductionAnswersInput = {
@@ -132,8 +141,14 @@ function AnswersForm({
       {view.answers === null && (
         <p className="text-sm text-muted-foreground">まだ回答がありません。</p>
       )}
+      {Number(year) >= DIGITAL_SEAMLESS_FROM_YEAR && (
+        <p className="text-sm text-muted-foreground">
+          令和9年分からは、複式簿記でない場合、前々年の収入が 1,000
+          万円を超えると基本の控除（10万円）も受けられません。このアプリは判定しません。前々年の収入を確かめてください。
+        </p>
+      )}
       <form onSubmit={submit} className="grid gap-3">
-        {QUESTIONS.map((q) => (
+        {questions(year).map((q) => (
           <label key={q.key} className="flex items-center gap-2 text-sm">
             <input
               type="checkbox"

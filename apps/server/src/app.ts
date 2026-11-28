@@ -48,6 +48,7 @@ import { recurringRoutes } from "./routes/recurring.ts";
 import { reportRoutes } from "./routes/reports.ts";
 import { remoteSettingsRoutes } from "./routes/settings.ts";
 import { statementRoutes } from "./routes/statements.ts";
+import { taxParameterRoutes } from "./routes/tax-parameters.ts";
 import { type TenantEnv, tenant } from "./tenant.ts";
 
 /**
@@ -173,6 +174,7 @@ export function createApp(options: AppOptions = {}) {
       }),
     )
     .route("/settings", aiSettingsRoutes({ clock, ai }))
+    .route("/settings", taxParameterRoutes())
     .route(
       "/settings",
       remoteSettingsRoutes({

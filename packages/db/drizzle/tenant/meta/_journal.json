@@ -162,6 +162,13 @@
       "when": 1794410438929,
       "tag": "0022_journals_corrects_index",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "6",
+      "when": 1795871846692,
+      "tag": "0023_blue_deduction_2027",
+      "breakpoints": true
     }
   ]
 }

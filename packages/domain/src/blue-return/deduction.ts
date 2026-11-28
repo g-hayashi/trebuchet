@@ -1,3 +1,4 @@
+import { BLUE_DEDUCTION_2027_FROM } from "../seed/tax-parameters.ts";
 import type { TaxParameter, TaxParameterKey } from "../types.ts";
 import { resolveTaxParameter } from "./tax-parameters.ts";
 
@@ -26,10 +27,14 @@ const TIER_KEY: Record<DeductionTier, TaxParameterKey> = {
 };
 
 /**
- * 青色申告特別控除の上限額（research R9）。
- * 正規の簿記・BS と PL の添付・期限内の申告がすべて真で、e-Tax か優良な電子帳簿が真なら max、
- * 前の3つだけが真なら standard、それ以外は basic。回答がなければ undefined（0 として計算しない）。
- * 上限額は date（年度末日など）時点の税制の値から決める
+ * 青色申告特別控除の上限額（research R9）。回答がなければ undefined（0 として計算しない）。
+ * 正規の簿記・BS と PL の添付・期限内の申告（前の3つ）を前提に、
+ * - 令和8年分まで: e-Tax か優良な電子帳簿が真なら max（65万）、前の3つだけなら standard（55万）
+ * - 令和9年分から: e-Tax と優良な電子帳簿（またはデジタルシームレス保存）が真なら max（75万）、
+ *   e-Tax だけなら standard（65万）。e-Tax がなければ電子帳簿があっても basic（10万）
+ * それ以外は basic。上限額は date（年度末日など）時点の税制の値から決める。
+ * 要件の切り替えの日は、控除額の行の effectiveFrom と同じ `BLUE_DEDUCTION_2027_FROM`（seed）。
+ * 出典: https://www.nta.go.jp/taxes/shiraberu/shinkoku/kojin_jigyo/0026007-003_02.pdf
  */
 export function blueDeductionCap(
   answers: DeductionRequirementAnswers | null | undefined,
@@ -42,9 +47,16 @@ export function blueDeductionCap(
   if (!answers.statementsAttached) unmet.push("貸借対照表と損益計算書の添付");
   if (!answers.filedOnTime) unmet.push("期限内の申告");
   const basic3 = unmet.length === 0;
-  const electronic = answers.eTax || answers.electronicBooks;
-  if (!electronic) unmet.push("e-Tax での送信または優良な電子帳簿の保存");
-  const tier: DeductionTier = basic3 ? (electronic ? "max" : "standard") : "basic";
+  let tier: DeductionTier;
+  if (date >= BLUE_DEDUCTION_2027_FROM) {
+    if (!answers.eTax) unmet.push("e-Tax での送信");
+    if (!answers.electronicBooks) unmet.push("優良な電子帳簿の保存またはデジタルシームレス保存");
+    tier = basic3 && answers.eTax ? (answers.electronicBooks ? "max" : "standard") : "basic";
+  } else {
+    const electronic = answers.eTax || answers.electronicBooks;
+    if (!electronic) unmet.push("e-Tax での送信または優良な電子帳簿の保存");
+    tier = basic3 ? (electronic ? "max" : "standard") : "basic";
+  }
   const key = TIER_KEY[tier];
   const param = resolveTaxParameter(key, date, params);
   if (param === undefined) throw new Error(`税制の値がありません: ${key}（${date}）`);
