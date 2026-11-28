@@ -311,6 +311,15 @@ export function HomePage({ entityId }: { entityId: string }) {
               </dd>
             </div>
           </dl>
+          {backup.data?.folderSource === "default" && (
+            <p className="mt-3 text-sm">
+              バックアップの置き場所を決めていないので、この Mac の中にあります。Mac
+              を失うとバックアップも失われます。{" "}
+              <Link to="/settings/backup" className="underline">
+                置き場所を変える
+              </Link>
+            </p>
+          )}
           <ApiErrorMessage error={backup.error} />
         </CardContent>
       </Card>

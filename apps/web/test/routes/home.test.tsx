@@ -224,6 +224,39 @@ describe("最近の仕訳・近道・日時", () => {
     ).toContain("まだありません");
   });
 
+  const backupStatus = (folderSource: "configured" | "default") => ({
+    folderSource,
+    folder: "/repo/bak",
+    lastSuccess: "2026-10-30T12:00:00.000Z",
+    lastCheck: null,
+    lastRun: null,
+    alert: null,
+    running: false,
+  });
+
+  it("置き場所が既定（この Mac の中）なら、設定への案内つきで警告する", async () => {
+    mockApi({ "GET /api/backup/status": () => ok(backupStatus("default")) });
+    renderHome();
+    const dates = within(await section("日時"));
+    const warning = await dates.findByText(/この Mac の中にあります/);
+    expect(within(warning).getByRole("link", { name: "置き場所を変える" })).toHaveAttribute(
+      "href",
+      "/settings/backup",
+    );
+  });
+
+  it("置き場所を設定済みなら警告しない", async () => {
+    mockApi({ "GET /api/backup/status": () => ok(backupStatus("configured")) });
+    renderHome();
+    const configured = within(await section("日時"));
+    await waitFor(() =>
+      expect(configured.getByText("前回のバックアップ").closest("div")).toHaveTextContent(
+        /2026\/10\/30/,
+      ),
+    );
+    expect(configured.queryByText(/この Mac の中にあります/)).not.toBeInTheDocument();
+  });
+
   it("バックアップがまだなら「まだありません」", async () => {
     mockApi({ [`GET ${HOME}`]: () => ok(summary()) });
     renderHome();
