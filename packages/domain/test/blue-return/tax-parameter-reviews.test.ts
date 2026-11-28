@@ -68,8 +68,13 @@ describe("taxParameterCoverage（015）", () => {
 
   it("性質: 任意の today で年分は連続・昇順・重複なし、確認済みの集合は記録の集合と一致する", () => {
     const reviewsArb = fc.uniqueArray(fc.integer({ min: 2020, max: 2100 }), { maxLength: 10 });
+    // fast-check 4 の fc.date は min・max を付けても Invalid Date を作るので、noInvalidDate で止める
     const dayArb = fc
-      .date({ min: new Date("2020-01-01T00:00:00Z"), max: new Date("2100-12-31T00:00:00Z") })
+      .date({
+        min: new Date("2020-01-01T00:00:00Z"),
+        max: new Date("2100-12-31T00:00:00Z"),
+        noInvalidDate: true,
+      })
       .map((d) => d.toISOString().slice(0, 10));
     fc.assert(
       fc.property(reviewsArb, dayArb, (reviewYears, today) => {

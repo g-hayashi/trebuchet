@@ -141,6 +141,12 @@ function AnswersForm({
       {view.answers === null && (
         <p className="text-sm text-muted-foreground">まだ回答がありません。</p>
       )}
+      {Number(year) >= DIGITAL_SEAMLESS_FROM_YEAR && (
+        <p className="text-sm text-muted-foreground">
+          令和9年分からは、複式簿記でない場合、前々年の収入が 1,000
+          万円を超えると基本の控除（10万円）も受けられません。このアプリは判定しません。前々年の収入を確かめてください。
+        </p>
+      )}
       <form onSubmit={submit} className="grid gap-3">
         {questions(year).map((q) => (
           <label key={q.key} className="flex items-center gap-2 text-sm">
