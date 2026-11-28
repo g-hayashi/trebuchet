@@ -17,6 +17,23 @@ import {
 // バックアップの HTTP（contracts/http-api.md「バックアップ」。inspect は backup-inspect.test.ts）。
 // 008 の D9: パスフレーズ・同意・`PUT /passphrase` はなくした（鍵は DK から作る）
 
+/** 置き場所の種類のテスト用。登録した別名だけ realpath の結果を差し替え、ホームを固定する（ほかは本物） */
+const fsFake = vi.hoisted(() => ({
+  aliases: new Map<string, string>(),
+  home: undefined as string | undefined,
+}));
+vi.mock("node:fs", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("node:fs")>();
+  const realpathSync = ((path: string) =>
+    fsFake.aliases.get(path) ?? actual.realpathSync(path)) as typeof actual.realpathSync;
+  realpathSync.native = actual.realpathSync.native;
+  return { ...actual, realpathSync };
+});
+vi.mock("node:os", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("node:os")>();
+  return { ...actual, homedir: () => fsFake.home ?? actual.homedir() };
+});
+
 let tmp: TempDataDir;
 let env: BackupEnv;
 let app: ReturnType<typeof createApp>;
@@ -33,6 +50,8 @@ beforeEach(async () => {
 });
 afterEach(async () => {
   vi.restoreAllMocks();
+  fsFake.aliases.clear();
+  fsFake.home = undefined;
   await env.finish();
 });
 
@@ -81,12 +100,25 @@ describe("GET /backup/status", () => {
     expect(await res.json()).toEqual({
       folder: env.defaultFolder,
       folderSource: "default",
+      folderKind: "default",
       lastSuccess: null,
       lastCheck: null,
       lastRun: null,
       alert: null,
       running: false,
     });
+  });
+
+  it.each([
+    ["/Volumes/Macintosh HD/Users/me/bak", "/Users/me/bak", "local"],
+    ["/Users/me/bak-link", "/Users/me/Library/CloudStorage/Dropbox/bak", "cloud"],
+  ])("置き場所の種類は実体のパスで決める（%s → %s は %s）", async (alias, real, kind) => {
+    fsFake.home = "/Users/me";
+    fsFake.aliases.set(alias, real);
+    await env.auth().setSetting("backup_folder", alias, env.clock.clock.now());
+    const s = await status();
+    expect(s.folder).toBe(alias);
+    expect(s.folderKind).toBe(kind);
   });
 
   it("設定の直後に最初のバックアップが manual で始まり、終わると lastSuccess・lastCheck・lastRun が入る", async () => {
@@ -97,6 +129,8 @@ describe("GET /backup/status", () => {
     const s = await status();
     expect(s.folder).toBe(env.folder);
     expect(s.folderSource).toBe("configured");
+    // テストの置き場所はリポジトリの .tmp の下（同期・外部ディスクでない）
+    expect(s.folderKind).toBe("local");
     expect(s.lastRun?.trigger).toBe("manual");
     expect(s.lastRun?.status).toBe("succeeded");
     expect(s.lastSuccess).toBe(s.lastRun?.finishedAt);

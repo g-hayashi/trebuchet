@@ -1,6 +1,6 @@
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { resolveBackupFolder } from "../src/lib/backup-folder.ts";
+import { classifyBackupFolder, resolveBackupFolder } from "../src/lib/backup-folder.ts";
 
 afterEach(() => vi.unstubAllEnvs());
 
@@ -22,5 +22,31 @@ describe("バックアップの置き場所", () => {
       folder: "/synthetic-configured",
       folderSource: "configured",
     });
+  });
+});
+
+describe("置き場所の種類", () => {
+  const home = "/Users/me";
+
+  it.each([
+    ["/Users/me/Library/CloudStorage/GoogleDrive-me@example.com/マイドライブ/bak", "cloud"],
+    ["/Users/me/Library/CloudStorage/Dropbox/bak", "cloud"],
+    ["/Users/me/Library/Mobile Documents/com~apple~CloudDocs/bak", "cloud"],
+    ["/Volumes/USB/bak", "external"],
+    ["/Users/me/Desktop/bak", "local"],
+    ["/Users/me/Documents/bak/", "local"],
+  ])("%s は %s", (folder, kind) => {
+    expect(classifyBackupFolder(folder, home)).toBe(kind);
+  });
+
+  it("名前の前の方が似ているだけの場所は、同期・外部ディスクにしない", () => {
+    expect(classifyBackupFolder("/Users/me/Library/CloudStorageX/bak", home)).toBe("local");
+    expect(classifyBackupFolder("/Users/other/Library/CloudStorage/Dropbox", home)).toBe("local");
+    expect(classifyBackupFolder("/VolumesX/bak", home)).toBe("local");
+  });
+
+  it("同期の親や /Volumes そのものは、中身がどこへ行くか分からないので local", () => {
+    expect(classifyBackupFolder("/Users/me/Library/CloudStorage", home)).toBe("local");
+    expect(classifyBackupFolder("/Volumes", home)).toBe("local");
   });
 });

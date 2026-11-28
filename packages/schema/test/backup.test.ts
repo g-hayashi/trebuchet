@@ -89,6 +89,7 @@ describe("BackupStatus", () => {
       BackupStatus.safeParse({
         folder: "/bak",
         folderSource: "default",
+        folderKind: "default",
         lastSuccess: null,
         lastCheck: null,
         lastRun: null,
@@ -97,11 +98,27 @@ describe("BackupStatus", () => {
       }).success,
     ).toBe(true);
   });
+  it("folderKind は default・cloud・external・local だけ", () => {
+    const base = {
+      folder: "/x",
+      folderSource: "configured",
+      lastSuccess: null,
+      lastCheck: null,
+      lastRun: null,
+      alert: null,
+      running: false,
+    };
+    for (const folderKind of ["default", "cloud", "external", "local"]) {
+      expect(BackupStatus.safeParse({ ...base, folderKind }).success, folderKind).toBe(true);
+    }
+    expect(BackupStatus.safeParse({ ...base, folderKind: "nas" }).success).toBe(false);
+  });
   it.each(["STALE", "LAST_RUN_FAILED"])("alert の reason %s", (reason) => {
     expect(
       BackupStatus.safeParse({
         folder: "/x",
         folderSource: "configured",
+        folderKind: "cloud",
         lastSuccess: NOW,
         lastCheck: NOW,
         lastRun: run,
@@ -116,6 +133,7 @@ describe("BackupStatus", () => {
         BackupStatus.safeParse({
           folder: "/x",
           folderSource: "configured",
+          folderKind: "local",
           lastSuccess: null,
           lastCheck: null,
           lastRun: null,

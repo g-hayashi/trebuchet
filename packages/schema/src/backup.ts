@@ -41,9 +41,18 @@ export type BackupRun = z.infer<typeof BackupRun>;
 export const BackupAlertReason = z.enum(["STALE", "LAST_RUN_FAILED"]);
 export type BackupAlertReason = z.infer<typeof BackupAlertReason>;
 
+/**
+ * 置き場所の種類。default = 未設定（この Mac の中の bak/）、cloud = Mac の外へ同期される場所
+ * （~/Library/CloudStorage/・~/Library/Mobile Documents/）、external = /Volumes/ の下、
+ * local = それ以外（同期されないかもしれない。iCloud の「書類」のように見分けられない同期もある）
+ */
+export const BackupFolderKind = z.enum(["default", "cloud", "external", "local"]);
+export type BackupFolderKind = z.infer<typeof BackupFolderKind>;
+
 export const BackupStatus = z.object({
   folder: z.string(),
   folderSource: z.enum(["configured", "default"]),
+  folderKind: BackupFolderKind,
   lastSuccess: Timestamp.nullable(),
   /** 最後の成功または変更なし */
   lastCheck: Timestamp.nullable(),
