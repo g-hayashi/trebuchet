@@ -35,7 +35,8 @@ export const DEFAULT_AUTH_STATUS = {
 /** バックアップの状態（004）の既定の応答。設定済みで、知らせなし */
 const DEFAULT_BACKUP_STATUS = {
   folderSource: "configured",
-  folder: "/Users/me/backup",
+  folderKind: "cloud",
+  folder: "/Users/me/Library/CloudStorage/Dropbox/backup",
   lastSuccess: null,
   lastCheck: null,
   lastRun: null,

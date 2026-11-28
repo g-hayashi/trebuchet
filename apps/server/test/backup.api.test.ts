@@ -81,6 +81,7 @@ describe("GET /backup/status", () => {
     expect(await res.json()).toEqual({
       folder: env.defaultFolder,
       folderSource: "default",
+      folderKind: "default",
       lastSuccess: null,
       lastCheck: null,
       lastRun: null,
@@ -97,6 +98,8 @@ describe("GET /backup/status", () => {
     const s = await status();
     expect(s.folder).toBe(env.folder);
     expect(s.folderSource).toBe("configured");
+    // テストの置き場所はリポジトリの .tmp の下（同期・外部ディスクでない）
+    expect(s.folderKind).toBe("local");
     expect(s.lastRun?.trigger).toBe("manual");
     expect(s.lastRun?.status).toBe("succeeded");
     expect(s.lastSuccess).toBe(s.lastRun?.finishedAt);

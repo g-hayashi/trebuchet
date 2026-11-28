@@ -21,6 +21,7 @@ afterEach(() => {
 
 const status = (patch: Partial<BackupStatus> = {}): BackupStatus => ({
   folderSource: "configured",
+  folderKind: "local",
   folder: "/Users/me/backup",
   lastSuccess: "2026-10-19T10:00:00.000Z",
   lastCheck: "2026-10-19T10:00:00.000Z",

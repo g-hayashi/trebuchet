@@ -1,4 +1,5 @@
-import { accessSync, constants, statSync } from "node:fs";
+import { accessSync, constants, realpathSync, statSync } from "node:fs";
+import { homedir } from "node:os";
 import { isAbsolute } from "node:path";
 import {
   currentAppVersion,
@@ -23,7 +24,7 @@ import {
 } from "@trebuchet/schema";
 import { Hono } from "hono";
 import { DomainException } from "../errors.ts";
-import { resolveBackupFolder } from "../lib/backup-folder.ts";
+import { classifyBackupFolder, resolveBackupFolder } from "../lib/backup-folder.ts";
 import type { BackupRunner } from "../lib/backup-run.ts";
 import { csvResponse } from "../lib/csv-response.ts";
 import { readUpload, uploadLimitFor } from "../lib/upload.ts";
@@ -46,6 +47,18 @@ const DEFAULT_RUN_LIMIT = 50;
 const MAX_RUN_LIMIT = 200;
 
 /** 置き場所として使える（絶対パスで、存在するフォルダで、書ける） */
+/** 未設定なら default。設定済みは実体のパス（/Volumes/Macintosh HD などの別名を外す）で見分ける */
+function folderKindOf({ folder, folderSource }: Pick<BackupStatus, "folder" | "folderSource">) {
+  if (folderSource === "default") return "default" as const;
+  let real = folder;
+  try {
+    real = realpathSync(folder);
+  } catch {
+    // 置き場所が消えていても状態は返す（実行の失敗は backup_runs に残る）
+  }
+  return classifyBackupFolder(real, homedir());
+}
+
 function isUsableFolder(folder: string): boolean {
   try {
     if (!isAbsolute(folder) || !statSync(folder).isDirectory()) return false;
@@ -82,6 +95,7 @@ export function backupRoutes(deps: BackupRouteDeps) {
       const lastRun = (await b.getLastRun()) ?? null;
       const status: BackupStatus = {
         ...destination,
+        folderKind: folderKindOf(destination),
         lastSuccess,
         lastCheck,
         lastRun,

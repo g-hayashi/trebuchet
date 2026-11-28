@@ -311,7 +311,16 @@ export function HomePage({ entityId }: { entityId: string }) {
               </dd>
             </div>
           </dl>
-          {backup.data?.folderSource === "default" && (
+          {backup.data?.folderKind === "local" && (
+            <p className="mt-3 text-sm">
+              バックアップの置き場所は、Mac の外に同期されない場所かもしれません。Mac
+              を失うとバックアップも失われることがあります。{" "}
+              <Link to="/settings/backup" className="underline">
+                置き場所を確かめる
+              </Link>
+            </p>
+          )}
+          {backup.data?.folderKind === "default" && (
             <p className="mt-3 text-sm">
               バックアップの置き場所を決めていないので、この Mac の中にあります。Mac
               を失うとバックアップも失われます。{" "}

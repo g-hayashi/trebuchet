@@ -224,8 +224,9 @@ describe("最近の仕訳・近道・日時", () => {
     ).toContain("まだありません");
   });
 
-  const backupStatus = (folderSource: "configured" | "default") => ({
-    folderSource,
+  const backupStatus = (folderKind: "default" | "cloud" | "external" | "local") => ({
+    folderSource: folderKind === "default" ? "default" : "configured",
+    folderKind,
     folder: "/repo/bak",
     lastSuccess: "2026-10-30T12:00:00.000Z",
     lastCheck: null,
@@ -245,16 +246,29 @@ describe("最近の仕訳・近道・日時", () => {
     );
   });
 
-  it("置き場所を設定済みなら警告しない", async () => {
-    mockApi({ "GET /api/backup/status": () => ok(backupStatus("configured")) });
+  it.each(["cloud", "external"] as const)("置き場所が %s なら何も出さない", async (kind) => {
+    mockApi({ "GET /api/backup/status": () => ok(backupStatus(kind)) });
     renderHome();
-    const configured = within(await section("日時"));
+    const dates = within(await section("日時"));
     await waitFor(() =>
-      expect(configured.getByText("前回のバックアップ").closest("div")).toHaveTextContent(
+      expect(dates.getByText("前回のバックアップ").closest("div")).toHaveTextContent(
         /2026\/10\/30/,
       ),
     );
-    expect(configured.queryByText(/この Mac の中にあります/)).not.toBeInTheDocument();
+    expect(dates.queryByText(/この Mac の中/)).not.toBeInTheDocument();
+    expect(dates.queryByText(/同期されない場所/)).not.toBeInTheDocument();
+  });
+
+  it("置き場所が同期・外部ディスクと分からない場所なら、弱めの注意を出す", async () => {
+    mockApi({ "GET /api/backup/status": () => ok(backupStatus("local")) });
+    renderHome();
+    const dates = within(await section("日時"));
+    const notice = await dates.findByText(/Mac の外に同期されない場所かもしれません/);
+    expect(within(notice).getByRole("link", { name: "置き場所を確かめる" })).toHaveAttribute(
+      "href",
+      "/settings/backup",
+    );
+    expect(dates.queryByText(/この Mac の中にあります/)).not.toBeInTheDocument();
   });
 
   it("バックアップがまだなら「まだありません」", async () => {
