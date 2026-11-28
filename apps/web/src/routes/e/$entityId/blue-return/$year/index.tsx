@@ -13,7 +13,6 @@ import { FormPage3 } from "@/features/blue-return/FormPage3";
 import { FormPage4 } from "@/features/blue-return/FormPage4";
 import { WarningList } from "@/features/blue-return/WarningList";
 import { fiscalPeriodsQuery } from "@/features/periods/api";
-import { taxParametersQuery } from "@/features/tax-parameters/api";
 import { formatSignedYen } from "@/lib/format";
 
 export const Route = createFileRoute("/e/$entityId/blue-return/$year/")({
@@ -54,24 +53,6 @@ function YearSwitcher({ entityId, year }: { entityId: string; year: string }) {
   );
 }
 
-/** その年分の税制の値が確認済みかの 1 行（015）。読めなかったときは何も出さず、決算書の表示を止めない */
-function TaxParametersNote({ year }: { year: number }) {
-  const { data } = useQuery(taxParametersQuery());
-  if (!data) return null;
-  const coverage = data.years.find((y) => y.fiscalYear === year);
-  const reviewed = coverage?.status === "reviewed" && coverage.reviewedOn !== null;
-  return (
-    <p className="no-print text-sm text-muted-foreground">
-      {reviewed
-        ? `この年分の税制の値は確認済み（${coverage.reviewedOn}）。`
-        : "この年分の税制の値は未確認です。"}{" "}
-      <Link to="/settings/tax-parameters" className="underline">
-        税制の値の一覧
-      </Link>
-    </p>
-  );
-}
-
 /** 第一表に転記する値の1項目。回答がなく金額が null のときは「要件の回答が必要」 */
 function TransferValue({ label, amount }: { label: string; amount: number | null }) {
   return (
@@ -101,7 +82,6 @@ function BlueReturnPage() {
         <h1 className="text-xl font-semibold">青色申告決算書 {year}年分</h1>
         <YearSwitcher entityId={entityId} year={year} />
       </div>
-      <TaxParametersNote year={Number(year)} />
       <div className="flex flex-wrap items-center justify-end gap-4">
         {data && (
           <div className="no-print flex flex-wrap items-center gap-3">

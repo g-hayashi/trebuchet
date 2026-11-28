@@ -553,32 +553,3 @@ describe("決算書の3ページ（減価償却費の計算）", () => {
     );
   });
 });
-
-describe("決算書の年分の税制の値の案内（015）", () => {
-  it("確認済みの年分は確認日と、税制の値の一覧へのリンクを 1 行で示す", async () => {
-    mockApi({ [`GET ${YEAR_API}`]: () => ok({ blueReturn: blueReturn() }) });
-    renderYear();
-
-    const note = await screen.findByText(/この年分の税制の値は確認済み（2026-11-28）。/);
-    expect(within(note).getByRole("link", { name: "税制の値の一覧" })).toHaveAttribute(
-      "href",
-      "/settings/tax-parameters",
-    );
-  });
-
-  it("未確認の年分は「未確認です」と示す", async () => {
-    mockApi({
-      [`GET ${YEAR_API}`]: () => ok({ blueReturn: blueReturn() }),
-      "GET /api/settings/tax-parameters": () =>
-        ok({
-          years: [{ fiscalYear: 2025, status: "unreviewed", reviewedOn: null, note: null }],
-          parameters: [],
-        }),
-    });
-    renderYear();
-
-    const note = await screen.findByText(/この年分の税制の値は未確認です。/);
-    expect(within(note).getByRole("link", { name: "税制の値の一覧" })).toBeInTheDocument();
-    expect(screen.queryByText(/確認済み/)).not.toBeInTheDocument();
-  });
-});

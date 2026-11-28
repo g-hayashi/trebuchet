@@ -174,7 +174,7 @@ export function createApp(options: AppOptions = {}) {
       }),
     )
     .route("/settings", aiSettingsRoutes({ clock, ai }))
-    .route("/settings", taxParameterRoutes({ clock }))
+    .route("/settings", taxParameterRoutes())
     .route(
       "/settings",
       remoteSettingsRoutes({

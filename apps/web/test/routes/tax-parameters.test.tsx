@@ -10,10 +10,6 @@ afterEach(() => {
 });
 
 const view = {
-  years: [
-    { fiscalYear: 2026, status: "reviewed", reviewedOn: "2026-11-28", note: "合成の記録" },
-    { fiscalYear: 2020, status: "unreviewed", reviewedOn: null, note: null },
-  ],
   parameters: [
     {
       key: "SMALL_ASSET_THRESHOLD",
@@ -58,7 +54,7 @@ const rowOf = (table: HTMLElement, text: string) => {
 };
 
 describe("税制の値の画面（015）", () => {
-  it("見出しと説明、2 つの表を出す", async () => {
+  it("見出しと説明、収録している値の表を出す", async () => {
     mockApi({ "GET /api/settings/tax-parameters": () => ok(view) });
     open();
 
@@ -66,21 +62,7 @@ describe("税制の値の画面（015）", () => {
     expect(
       screen.getByText(/税務の助言ではないので、申告の前に出典で確かめてください/),
     ).toBeInTheDocument();
-    expect(await screen.findByRole("table", { name: "年分ごとの確認" })).toBeInTheDocument();
-    expect(screen.getByRole("table", { name: "収録している値" })).toBeInTheDocument();
-  });
-
-  it("年分ごとに確認済み（確認日・内容）と未確認を示す", async () => {
-    mockApi({ "GET /api/settings/tax-parameters": () => ok(view) });
-    open();
-
-    const table = await screen.findByRole("table", { name: "年分ごとの確認" });
-    const reviewed = rowOf(table, "2026");
-    expect(within(reviewed).getByText("確認済み")).toBeInTheDocument();
-    expect(within(reviewed).getByText("2026-11-28")).toBeInTheDocument();
-    expect(within(reviewed).getByText("合成の記録")).toBeInTheDocument();
-    const unreviewed = rowOf(table, "2020");
-    expect(within(unreviewed).getByText("未確認")).toBeInTheDocument();
+    expect(await screen.findByRole("table", { name: "収録している値" })).toBeInTheDocument();
   });
 
   it("値は単位つきで出す（円は 3 桁区切り、万分率は %、年）", async () => {
@@ -127,6 +109,6 @@ describe("税制の値の画面（015）", () => {
     open();
 
     expect(await screen.findByRole("alert")).toBeInTheDocument();
-    expect(screen.queryByRole("table", { name: "年分ごとの確認" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("table", { name: "収録している値" })).not.toBeInTheDocument();
   });
 });

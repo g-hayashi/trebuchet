@@ -105,7 +105,7 @@ apps/server ──→ packages/schema
 | 012 アプリ内マニュアル | `docs/features/012-app-manual.md` | — |
 | 013 源泉徴収（請求書の源泉徴収税額、入金時に事業主貸、年間の一覧） | `docs/features/013-withholding-tax.md` | 0015 |
 | 014 デモ事業（空の一覧から作る架空のデータ、全部か無か、素材の同梱） | `docs/features/014-demo-entity.md` | — |
-| 015 税制の値の対応状況（年分ごとの確認の記録、収録した値と出典の一覧） | `docs/features/015-tax-parameters.md` | — |
+| 015 税制の値と出典の一覧 | `docs/features/015-tax-parameters.md` | — |
 
 ### 機能をまたいで守る規則
 

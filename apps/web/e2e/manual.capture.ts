@@ -416,10 +416,7 @@ test("合成帳簿で手順を操作し、マニュアル画像を再撮影す�
                   main.getByText("Tailscale", { exact: true }),
                   main.getByLabel("リモートを有効にする", { exact: true }),
                 ]
-              : [
-                  main.getByRole("table", { name: "年分ごとの確認", exact: true }),
-                  main.getByRole("table", { name: "収録している値", exact: true }),
-                ];
+              : [main.getByRole("table", { name: "収録している値", exact: true })];
     try {
       await capture(page, id, targets);
     } catch (error) {

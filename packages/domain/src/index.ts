@@ -58,7 +58,6 @@ export * from "./seed/accounts.individual.ts";
 export * from "./seed/depreciation-rates.ts";
 export * from "./seed/freee-aliases.ts";
 export * from "./seed/tax-categories.ts";
-export * from "./seed/tax-parameter-reviews.ts";
 export * from "./seed/tax-parameters.ts";
 export * from "./seed/tax-rates.ts";
 export * from "./statements/account-inference.ts";

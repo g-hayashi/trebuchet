@@ -55,13 +55,8 @@ const DEFAULT_AI_SETTINGS = {
   apiKeySet: false,
 };
 
-/** 税制の値の対応状況（015）の既定の応答。2024〜2027 年分は確認済み、2020〜2023 年分は未確認。値は合成 */
+/** 税制の値の一覧（015）の既定の応答。値は合成 */
 const DEFAULT_TAX_PARAMETERS = {
-  years: [2027, 2026, 2025, 2024, 2023, 2022, 2021, 2020].map((fiscalYear) =>
-    fiscalYear >= 2024
-      ? { fiscalYear, status: "reviewed", reviewedOn: "2026-11-28", note: "合成の確認の記録" }
-      : { fiscalYear, status: "unreviewed", reviewedOn: null, note: null },
-  ),
   parameters: [
     {
       key: "SMALL_ASSET_THRESHOLD",
@@ -88,7 +83,7 @@ const DEFAULT_TAX_PARAMETERS = {
 };
 
 const DEFAULT_ROUTES: Record<string, Handler> = {
-  // 税制の値の対応状況（015）
+  // 税制の値の一覧（015）
   "GET /api/settings/tax-parameters": () => ok(DEFAULT_TAX_PARAMETERS),
   "GET /api/entities": () => ok({ entities: [] }),
   "GET /api/entities/archived": () => ok({ entities: [] }),
