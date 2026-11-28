@@ -112,7 +112,7 @@ apps/server ──→ packages/schema
 
 - **実データ**: `work/` を読むのは `scripts/verify-freee-import.ts` と `scripts/verify-tax-return.ts` だけ（002・003）。出力・実データの数値・取引先名・摘要・按分率をコミット・文書・`tasks.md` に書かない。テストのフィクスチャは合成（`packages/domain/test/fixtures/`。作り方と検算は各 `README.md`）。
 - **認証**: 全 `/api` に Host → CSRF → 認証の順で検査を掛ける。公開の手続きは domain の `requiresAuth` の一覧だけ（INV-29）。許す Host・オリジン・RP ID は `apps/server/src/lib/origin.ts` の 1 か所。**認証を無効にする設定・環境変数・テスト用の分岐を本番のコードに作らない**（004）。
-- **鍵**: DK・DB の鍵・バックアップと証憑の鍵・回復キー・セッションのトークンを、平文でディスク・ログ・環境変数・応答に出さない（INV-51・61）。施錠中は registry・事業体・証憑を開けない（`VaultLockedError`、401 `LOCKED`）（008・010）。
+- **鍵**: DK・DB の鍵・バックアップと証憑の鍵・回復キー・セッションのトークンを、平文でディスク・ログ・環境変数・応答に出さない（INV-51・61）。施錠中は registry・事業体・証憑を開けない（`VaultLockedError`、401 `LOCKED`）（008・010）。鍵・認証・AI へ送る情報を変えたら、利用者向けの要約 `docs/security.md` も直す。
 - **AI へ送る情報**: `buildAiPayload`（明細）・`buildJournalEntryPayload`（仕訳の入力）を通したものだけ（INV-45）。例外は証憑の画像の `ReceiptReader` の 1 経路だけ（010、ADR 0014）。列の案の AI は端末内だけ（INV-48）。値の読み取りはプログラムだけで、AI の出力は Zod で検証する（006・007・010・011）。テストは `fm`・外部の AI を呼ばず偽物を使う。
 - **AI の評価**: プロンプト・推定の経路・時間切れの値を変えるときは、変更の前後で `pnpm eval:columns`（007）／`eval:statements`（011）／`eval:receipts`（010）を実行して比べる（Constitution IV）。結果は `.tmp/eval-*/` に件数と割合だけを残す。
 - **税制の値・償却率**: `seed/` の正本とマイグレーションの**両方**に、適用の期間と出典の URL つきで足す（003・009）。
