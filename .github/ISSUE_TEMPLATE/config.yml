@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: セキュリティ上の問題
+    url: https://github.com/g-hayashi/trebuchet/security/advisories/new
+    about: 鍵・認証・暗号化に関わる問題は、公開の Issue ではなくこちらから非公開でお知らせください。

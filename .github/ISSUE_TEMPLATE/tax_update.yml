@@ -1,0 +1,62 @@
+name: 税制の改正などの情報提供
+description: 税率・償却率・控除・様式などの改正で、アプリの値や計算の更新が必要になる情報
+title: "[税制] "
+labels: ["tax"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        このアプリは税務の助言をしません。いただいた情報をもとに作者が確かめ、対応するかを決めます（対応の義務は負いません）。
+        **実際の帳簿の金額・取引先名などを書かないでください。**
+  - type: textarea
+    id: change
+    attributes:
+      label: 改正の具体的な内容
+      description: 何が、いつから、どう変わるか。改正の前後の値（税率・限度額・償却率など）を書いてください。
+      placeholder: |
+        - 対象: 少額減価償却資産の特例の取得価額の上限
+        - 改正前: 30 万円未満
+        - 改正後: …
+        - 適用: 2027 年分から（2027-01-01 以後に取得したもの）
+    validations:
+      required: true
+  - type: textarea
+    id: impact
+    attributes:
+      label: 利用者への影響
+      description: "対応しないと何が起きるか。誰が影響を受けるか（例: 該当する資産を持つ人の決算書の金額が誤る、様式が変わり転記の欄がずれる）。"
+    validations:
+      required: true
+  - type: textarea
+    id: sources
+    attributes:
+      label: 根拠の法令・出典
+      description: 条文（法令名と条・項）、国税庁・財務省のページなどの URL。
+      placeholder: |
+        - 租税特別措置法 第 28 条の 2
+        - https://www.nta.go.jp/...
+    validations:
+      required: true
+  - type: input
+    id: deadline
+    attributes:
+      label: 対応の期限
+      description: "いつまでに必要か（例: 2027 年分の確定申告の前、2027-01-01 の取引から）。"
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: 関わる機能
+      multiple: true
+      options:
+        - 決算書（青色申告決算書、按分）
+        - 減価償却・一括償却資産・開業費
+        - 源泉徴収
+        - 請求書
+        - 消費税
+        - その他・分からない
+  - type: textarea
+    id: notes
+    attributes:
+      label: 補足
