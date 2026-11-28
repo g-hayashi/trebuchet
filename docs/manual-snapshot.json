@@ -100,7 +100,7 @@
         "article": "3dd7bf86eb37b940673ab62f76e9af354b90e9166b6378e30a6d06c84bfe6689"
       },
       "images": {
-        "apps/web/public/manual/entity-lifecycle.png": "b5d9d13cf599a14209faa902e127f622561575bf6cdbb19674c5ee64aa733290"
+        "apps/web/public/manual/entity-lifecycle.png": "bcaa69b68f0038546a0083067ad890094540561f81091da7bf5bd0da0f1e03aa"
       }
     },
     "home": {
@@ -117,7 +117,7 @@
         "article": "53f31cc2e51e8d8444c36c688fd5f3c3fc6de946b434f780d336eb60c19f08d3"
       },
       "images": {
-        "apps/web/public/manual/home.png": "f5a6e49dfdcc7f93197020a5c16407a771639cda7eb92d84816f88b8d4adfd0f"
+        "apps/web/public/manual/home.png": "e89688eeaa6d9ca807c88ae61853c7bf27ef9a134f571608d152e596e031044b"
       }
     },
     "journals": {
@@ -136,7 +136,7 @@
       "images": {
         "apps/web/public/manual/journals.png": "5c2d8baead0fc5949230b46a91305ebadba21b7540b4aadb08362740893c7fad",
         "apps/web/public/manual/journals-detailed.png": "77fe4c2dc4c1860ee698fcfa502bfe4f153e663d207c3be1d9e662b017a4e676",
-        "apps/web/public/manual/journal-detail.png": "7115cb2dd748b3c4f4f0b89fabd6fabca57758e09d77e42b3b1b77493ed98569"
+        "apps/web/public/manual/journal-detail.png": "a5842d9802790583b464892960c7f96e9c9a7e8e4daf721aec8665736ec93d56"
       }
     },
     "journal-detail": {
@@ -156,7 +156,7 @@
         "article": "7e3e6a35050fec796a323bfddf37c589bbe3364827c4467a9de2d678b34e0fc1"
       },
       "images": {
-        "apps/web/public/manual/journal-detail.png": "7115cb2dd748b3c4f4f0b89fabd6fabca57758e09d77e42b3b1b77493ed98569"
+        "apps/web/public/manual/journal-detail.png": "a5842d9802790583b464892960c7f96e9c9a7e8e4daf721aec8665736ec93d56"
       }
     },
     "recurring": {
@@ -188,7 +188,7 @@
         "apps/web/src/routes/__root.tsx": "c852d8735863685a4425912322df02cc9f661c6500341a2a84365dd3d4021124",
         "packages/schema/src": "484c043c983642f9f91ef40f1f8ca3dbbaaf8a5f250040b329d1d36427d17a20",
         "apps/web/src/routes/e/$entityId/statements/import.tsx": "5490a3e4c2d54f9361619166151a89bafdc7b46502ded165311e220d06be1829",
-        "article": "dd1b9b1d5903a5dd47902252af57441c3e818dc2f774a1420fa5c16b6ce4d680"
+        "article": "ae8d93eecb9c5993e2d4d399d754974ad2761ad11efb8dac6ec193d1709d8dfd"
       },
       "images": {
         "apps/web/public/manual/statements-import.png": "821e7daa456035b97dbe6cc1f3a13d09297ac95f257e7e3aecd67b68b0eb3b9c",
@@ -228,7 +228,7 @@
         "article": "a137b85d29cfa897998078726e81e7b6a74a9768393f548f60d5cb4ed4150e34"
       },
       "images": {
-        "apps/web/public/manual/statement-settings.png": "c370ee79bd61f5a13ab609d7be3df745c42298bb5cd9d097d3626b9e4063ff5e"
+        "apps/web/public/manual/statement-settings.png": "b1accd45a52aed1a60155e924c70b8847349e0ec0cb5ade4a93cbf877adfdf88"
       }
     },
     "receipts": {
@@ -280,8 +280,8 @@
         "article": "c01b509133dc487445692ba3300292cd621ea2033454313e8907b1845d9efb52"
       },
       "images": {
-        "apps/web/public/manual/invoices.png": "5c1d027d432fd78c96dc6d244c505dc51cede6419ab75dccd69e332cd5550134",
-        "apps/web/public/manual/payments.png": "de38f5dce5284fa0b4b8a624c71a9f27e6a459a92a78222bb9d6f0db8fc93922"
+        "apps/web/public/manual/invoices.png": "4451fe93f878c6ec8264a832334b762a3693828ef3965aa3bc1c40560830aa54",
+        "apps/web/public/manual/payments.png": "52c189c7f3966b5961d3b6d530da4a026f1d150051412b74b736030a9b89ed59"
       }
     },
     "payments": {
@@ -300,7 +300,7 @@
         "article": "8ef393527d7666f22fe79abca75226f4823a0260dd1dc0f5932d469e0e71c747"
       },
       "images": {
-        "apps/web/public/manual/payments.png": "de38f5dce5284fa0b4b8a624c71a9f27e6a459a92a78222bb9d6f0db8fc93922"
+        "apps/web/public/manual/payments.png": "52c189c7f3966b5961d3b6d530da4a026f1d150051412b74b736030a9b89ed59"
       }
     },
     "work-hours": {
@@ -513,7 +513,7 @@
         "article": "f6a05b30be6eba03d68408bf199aeb1b48cdb35e60f973a41b482985e2b9fb67"
       },
       "images": {
-        "apps/web/public/manual/security.png": "a1ba1def29f007c38c6d264231be564189cbe8544b9194b4c5d8b9548bb142c9"
+        "apps/web/public/manual/security.png": "eceb37df5ac9b964f6dc89e9bce0aefe311c4f4c5b767d1ceaae710a855c0d5d"
       }
     },
     "backup": {
@@ -527,10 +527,10 @@
         "apps/web/src/index.css": "860afd5d7d948ce21c20cfcb81d411024b7051a9840080e8f9ca40f12ced798b",
         "apps/web/src/routes/__root.tsx": "c852d8735863685a4425912322df02cc9f661c6500341a2a84365dd3d4021124",
         "packages/schema/src": "484c043c983642f9f91ef40f1f8ca3dbbaaf8a5f250040b329d1d36427d17a20",
-        "article": "271e8274d2a4bb4703b2997c9d6b9a8d30cf966c3f8a7857aa18cbaaa5840a93"
+        "article": "99cb8fd7d436b39a046c7bf4d6acd9474e8c4c926697595f806bb5f8dd308d6b"
       },
       "images": {
-        "apps/web/public/manual/backup.png": "860d48a1ea84849077fbd77ce55cf8286d99a033550709a10148d1f1bcea7aa7"
+        "apps/web/public/manual/backup.png": "e54534a70fbed8a7f6d8251a5262ff45eaf715b64b9db8ed3caf6f8c7cda6636"
       }
     },
     "ai": {
