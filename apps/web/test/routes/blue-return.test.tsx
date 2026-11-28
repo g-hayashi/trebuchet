@@ -414,6 +414,21 @@ describe("控除の要件の回答のダイアログ（FR-044）", () => {
     expect(within(dialog).getByRole("checkbox", { name: /優良な電子帳簿/ })).not.toBeChecked();
     expect(within(dialog).queryByText("満たしていない要件")).not.toBeInTheDocument();
   });
+
+  it("電子帳簿の質問は、令和9年分からのデジタルシームレス保存も含めて尋ねる", async () => {
+    mockApi({
+      [`GET ${YEAR_API}`]: () => ok({ blueReturn: blueReturn() }),
+      [`GET ${ANSWERS}`]: () => ok({ answers: null, cap: null }),
+    });
+    const user = userEvent.setup();
+    renderYear();
+    const dialog = await openDialog(user);
+    expect(
+      await within(dialog).findByRole("checkbox", {
+        name: /優良な電子帳簿の保存.*デジタルシームレス保存/,
+      }),
+    ).toBeInTheDocument();
+  });
 });
 
 describe("決算書の3ページ（減価償却費の計算）", () => {

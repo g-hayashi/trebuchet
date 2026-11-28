@@ -22,7 +22,11 @@ const QUESTIONS: { key: keyof DeductionAnswersInput; label: string }[] = [
   { key: "statementsAttached", label: "貸借対照表と損益計算書を確定申告書に添付する" },
   { key: "filedOnTime", label: "期限内に申告する" },
   { key: "eTax", label: "e-Tax で申告データを送信する" },
-  { key: "electronicBooks", label: "優良な電子帳簿の保存の要件を満たしている" },
+  {
+    key: "electronicBooks",
+    label:
+      "優良な電子帳簿の保存の要件を満たしている（令和9年分からはデジタルシームレス保存でもよい）",
+  },
 ];
 
 const NONE: DeductionAnswersInput = {

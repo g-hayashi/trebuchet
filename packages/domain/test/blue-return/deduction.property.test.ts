@@ -59,6 +59,53 @@ describe("blueDeductionCap（R9）", () => {
   });
 });
 
+describe("blueDeductionCap（令和9年分以後。令和8年法律第12号）", () => {
+  const DATE_2027 = "2027-12-31";
+
+  it("回答の組み合わせ5ビットの全32通りで、75万・65万・10万の区分と unmet が決まる", () => {
+    for (let bits = 0; bits < 32; bits++) {
+      const a = answersFromBits(bits);
+      const result = blueDeductionCap(a, DATE_2027, TAX_PARAMETERS);
+      const first3 = a.doubleEntry && a.statementsAttached && a.filedOnTime;
+      // 65万は e-Tax が必須（優良な電子帳簿は e-Tax の代わりにならない）。75万はさらに電子帳簿
+      const tier =
+        first3 && a.eTax && a.electronicBooks ? "max" : first3 && a.eTax ? "standard" : "basic";
+      expect(result?.tier, `bits=${bits}`).toBe(tier);
+      expect(result?.cap, `bits=${bits}`).toBe(
+        tier === "max" ? 750_000 : tier === "standard" ? 650_000 : 100_000,
+      );
+      const expectedCount = [
+        a.doubleEntry,
+        a.statementsAttached,
+        a.filedOnTime,
+        a.eTax,
+        a.electronicBooks,
+      ].filter((v) => !v).length;
+      expect(result?.unmet, `bits=${bits}`).toHaveLength(expectedCount);
+      expect(new Set(result?.unmet).size, `bits=${bits}`).toBe(expectedCount);
+    }
+  });
+
+  it("書面の申告は、優良な電子帳簿があっても10万（55万の区分はない）", () => {
+    const paper = { ...answersFromBits(7), electronicBooks: true };
+    expect(blueDeductionCap(paper, DATE_2027, TAX_PARAMETERS)).toMatchObject({
+      tier: "basic",
+      cap: 100_000,
+    });
+    expect(blueDeductionCap(answersFromBits(7), DATE_2027, TAX_PARAMETERS)?.cap).toBe(100_000);
+  });
+
+  it("令和8年分（2026-12-31）までは今までの規則と値のまま", () => {
+    const paper = { ...answersFromBits(7), electronicBooks: true };
+    expect(blueDeductionCap(paper, "2026-12-31", TAX_PARAMETERS)).toMatchObject({
+      tier: "max",
+      cap: 650_000,
+    });
+    expect(blueDeductionCap(answersFromBits(7), "2026-12-31", TAX_PARAMETERS)?.cap).toBe(550_000);
+    expect(blueDeductionCap(answersFromBits(31), "2026-12-31", TAX_PARAMETERS)?.cap).toBe(650_000);
+  });
+});
+
 describe("blueDeduction（INV-22）", () => {
   it("0 ≤ 控除額 ≤ 上限額、かつ = min(上限額, max(0, 欄43))", () => {
     fc.assert(
