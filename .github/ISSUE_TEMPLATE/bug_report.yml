@@ -1,0 +1,73 @@
+name: 不具合の報告
+description: アプリが期待どおりに動かない、エラーになる、計算や表示が誤っている
+title: "[不具合] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Issue は公開されます。**実際の帳簿の金額・取引先名・摘要・回復キー・明細や証憑のファイルを書かない・添付しないでください。**
+        再現に値が必要なときは、架空の値（デモ事業など）に置き換えてください。
+  - type: textarea
+    id: summary
+    attributes:
+      label: 不具合の内容
+      description: 何が起きたか。エラーの文言があればそのまま書いてください。
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 再現の手順
+      description: 開いた画面と行った操作を順に書いてください。
+      placeholder: |
+        1. 「仕訳」の画面を開く
+        2. …を入力して「登録」を押す
+        3. …と表示される
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: 期待した動き
+    validations:
+      required: true
+  - type: dropdown
+    id: frequency
+    attributes:
+      label: 起きる頻度
+      options:
+        - 毎回起きる
+        - ときどき起きる
+        - 一度だけ起きた
+    validations:
+      required: true
+  - type: dropdown
+    id: impact
+    attributes:
+      label: 影響
+      description: 報告者から見た影響です。対応の優先度は作者が決めます。
+      options:
+        - 帳簿・バックアップのデータが壊れた、消えた、開けない
+        - 金額・税額・帳票の計算や表示が誤っている
+        - 操作ができない（回避の方法がない）
+        - 操作しにくい、回避の方法がある
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: 環境
+      description: アプリの版は `git log -1 --format=%h` の値か、取得・更新した日を書いてください。
+      value: |
+        - アプリの版:
+        - macOS:
+        - ブラウザ:
+        - 使い方（この Mac で開いている / Tailscale でリモートから）:
+    validations:
+      required: true
+  - type: textarea
+    id: notes
+    attributes:
+      label: 補足
+      description: 画面の写し（実データが写っていないもの）、ターミナルのログ、関わる機能など。
