@@ -55,7 +55,41 @@ const DEFAULT_AI_SETTINGS = {
   apiKeySet: false,
 };
 
+/** 税制の値の対応状況（015）の既定の応答。2024〜2027 年分は確認済み、2020〜2023 年分は未確認。値は合成 */
+const DEFAULT_TAX_PARAMETERS = {
+  years: [2027, 2026, 2025, 2024, 2023, 2022, 2021, 2020].map((fiscalYear) =>
+    fiscalYear >= 2024
+      ? { fiscalYear, status: "reviewed", reviewedOn: "2026-11-28", note: "合成の確認の記録" }
+      : { fiscalYear, status: "unreviewed", reviewedOn: null, note: null },
+  ),
+  parameters: [
+    {
+      key: "SMALL_ASSET_THRESHOLD",
+      effectiveFrom: "2022-04-01",
+      effectiveTo: null,
+      value: 300000,
+      sourceUrl: "https://www.nta.go.jp/taxes/shiraberu/taxanswer/shotoku/2100.htm",
+    },
+    {
+      key: "WITHHOLDING_RATE_LOW",
+      effectiveFrom: "2013-01-01",
+      effectiveTo: null,
+      value: 1021,
+      sourceUrl: "https://www.nta.go.jp/taxes/shiraberu/taxanswer/gensen/2792.htm",
+    },
+    {
+      key: "LUMP_SUM_YEARS",
+      effectiveFrom: "2020-01-01",
+      effectiveTo: "2026-12-31",
+      value: 3,
+      sourceUrl: "https://www.nta.go.jp/law/shitsugi/example.htm",
+    },
+  ],
+};
+
 const DEFAULT_ROUTES: Record<string, Handler> = {
+  // 税制の値の対応状況（015）
+  "GET /api/settings/tax-parameters": () => ok(DEFAULT_TAX_PARAMETERS),
   "GET /api/entities": () => ok({ entities: [] }),
   "GET /api/entities/archived": () => ok({ entities: [] }),
   // デモ事業の作成（014）。作れる

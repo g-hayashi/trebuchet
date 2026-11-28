@@ -393,7 +393,7 @@ test("合成帳簿で手順を操作し、マニュアル画像を再撮影す�
       captureFailures.push(await describeCaptureFailure(id, error, main));
     }
   }
-  for (const id of ["security", "backup", "ai", "remote"]) {
+  for (const id of ["security", "backup", "ai", "remote", "tax-parameters"]) {
     await page.goto(`/settings/${id}`);
     const targets =
       id === "security"
@@ -411,10 +411,15 @@ test("合成帳簿で手順を操作し、マニュアル画像を再撮影す�
                 main.getByLabel("端末内の AI を使う", { exact: true }),
                 main.getByRole("button", { name: "保存", exact: true }),
               ]
-            : [
-                main.getByText("Tailscale", { exact: true }),
-                main.getByLabel("リモートを有効にする", { exact: true }),
-              ];
+            : id === "remote"
+              ? [
+                  main.getByText("Tailscale", { exact: true }),
+                  main.getByLabel("リモートを有効にする", { exact: true }),
+                ]
+              : [
+                  main.getByRole("table", { name: "年分ごとの確認", exact: true }),
+                  main.getByRole("table", { name: "収録している値", exact: true }),
+                ];
     try {
       await capture(page, id, targets);
     } catch (error) {

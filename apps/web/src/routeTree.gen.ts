@@ -18,6 +18,7 @@ import { Route as SettingsAiRouteImport } from './routes/settings/ai'
 import { Route as SettingsBackupRouteImport } from './routes/settings/backup'
 import { Route as SettingsRemoteRouteImport } from './routes/settings/remote'
 import { Route as SettingsSecurityRouteImport } from './routes/settings/security'
+import { Route as SettingsTaxParametersRouteImport } from './routes/settings/tax-parameters'
 import { Route as EEntityIdIndexRouteImport } from './routes/e/$entityId/index'
 import { Route as EEntityIdAccountsRouteImport } from './routes/e/$entityId/accounts'
 import { Route as EEntityIdInvoiceSettingsRouteImport } from './routes/e/$entityId/invoice-settings'
@@ -104,6 +105,11 @@ const SettingsRemoteRoute = SettingsRemoteRouteImport.update({
 const SettingsSecurityRoute = SettingsSecurityRouteImport.update({
   id: '/security',
   path: '/security',
+  getParentRoute: () => SettingsRouteRoute,
+} as any)
+const SettingsTaxParametersRoute = SettingsTaxParametersRouteImport.update({
+  id: '/tax-parameters',
+  path: '/tax-parameters',
   getParentRoute: () => SettingsRouteRoute,
 } as any)
 const EEntityIdIndexRoute = EEntityIdIndexRouteImport.update({
@@ -349,6 +355,7 @@ export interface FileRoutesByFullPath {
   '/settings/backup': typeof SettingsBackupRoute
   '/settings/remote': typeof SettingsRemoteRoute
   '/settings/security': typeof SettingsSecurityRoute
+  '/settings/tax-parameters': typeof SettingsTaxParametersRoute
   '/e/$entityId/accounts': typeof EEntityIdAccountsRoute
   '/e/$entityId/invoice-settings': typeof EEntityIdInvoiceSettingsRoute
   '/e/$entityId/partners': typeof EEntityIdPartnersRoute
@@ -401,6 +408,7 @@ export interface FileRoutesByTo {
   '/settings/backup': typeof SettingsBackupRoute
   '/settings/remote': typeof SettingsRemoteRoute
   '/settings/security': typeof SettingsSecurityRoute
+  '/settings/tax-parameters': typeof SettingsTaxParametersRoute
   '/e/$entityId/accounts': typeof EEntityIdAccountsRoute
   '/e/$entityId/invoice-settings': typeof EEntityIdInvoiceSettingsRoute
   '/e/$entityId/partners': typeof EEntityIdPartnersRoute
@@ -455,6 +463,7 @@ export interface FileRoutesById {
   '/settings/backup': typeof SettingsBackupRoute
   '/settings/remote': typeof SettingsRemoteRoute
   '/settings/security': typeof SettingsSecurityRoute
+  '/settings/tax-parameters': typeof SettingsTaxParametersRoute
   '/e/$entityId/accounts': typeof EEntityIdAccountsRoute
   '/e/$entityId/invoice-settings': typeof EEntityIdInvoiceSettingsRoute
   '/e/$entityId/partners': typeof EEntityIdPartnersRoute
@@ -510,6 +519,7 @@ export interface FileRouteTypes {
     | '/settings/backup'
     | '/settings/remote'
     | '/settings/security'
+    | '/settings/tax-parameters'
     | '/e/$entityId/accounts'
     | '/e/$entityId/invoice-settings'
     | '/e/$entityId/partners'
@@ -562,6 +572,7 @@ export interface FileRouteTypes {
     | '/settings/backup'
     | '/settings/remote'
     | '/settings/security'
+    | '/settings/tax-parameters'
     | '/e/$entityId/accounts'
     | '/e/$entityId/invoice-settings'
     | '/e/$entityId/partners'
@@ -615,6 +626,7 @@ export interface FileRouteTypes {
     | '/settings/backup'
     | '/settings/remote'
     | '/settings/security'
+    | '/settings/tax-parameters'
     | '/e/$entityId/accounts'
     | '/e/$entityId/invoice-settings'
     | '/e/$entityId/partners'
@@ -730,6 +742,13 @@ declare module '@tanstack/react-router' {
       path: '/security'
       fullPath: '/settings/security'
       preLoaderRoute: typeof SettingsSecurityRouteImport
+      parentRoute: typeof SettingsRouteRoute
+    }
+    '/settings/tax-parameters': {
+      id: '/settings/tax-parameters'
+      path: '/tax-parameters'
+      fullPath: '/settings/tax-parameters'
+      preLoaderRoute: typeof SettingsTaxParametersRouteImport
       parentRoute: typeof SettingsRouteRoute
     }
     '/e/$entityId/': {
@@ -1034,6 +1053,7 @@ interface SettingsRouteRouteChildren {
   SettingsBackupRoute: typeof SettingsBackupRoute
   SettingsRemoteRoute: typeof SettingsRemoteRoute
   SettingsSecurityRoute: typeof SettingsSecurityRoute
+  SettingsTaxParametersRoute: typeof SettingsTaxParametersRoute
 }
 
 const SettingsRouteRouteChildren: SettingsRouteRouteChildren = {
@@ -1041,6 +1061,7 @@ const SettingsRouteRouteChildren: SettingsRouteRouteChildren = {
   SettingsBackupRoute: SettingsBackupRoute,
   SettingsRemoteRoute: SettingsRemoteRoute,
   SettingsSecurityRoute: SettingsSecurityRoute,
+  SettingsTaxParametersRoute: SettingsTaxParametersRoute,
 }
 
 const SettingsRouteRouteWithChildren = SettingsRouteRoute._addFileChildren(

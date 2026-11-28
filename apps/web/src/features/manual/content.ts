@@ -884,6 +884,7 @@ export const manualArticles: ManualArticle[] = [
     cautions: [
       "この機能は個人用の青色申告決算書です。法人税の申告や電子申告の送信は行いません。",
       "警告がないことだけで申告内容の妥当性が保証されるものではありません。帳簿と根拠資料を確認してください。",
+      "見出しの下に、その年分の税制の値が確認済みか未確認かが出る。設定の「税制の値」で出典を確かめられる。",
     ],
     faq: [
       [
@@ -1440,6 +1441,48 @@ export const manualArticles: ManualArticle[] = [
     image: "remote",
     caption:
       "リモートの設定。①Tailscaleの状態 ②接続設定。ペアリングのURLやQRコードは掲載しません。",
+  },
+  {
+    id: "tax-parameters",
+    category: "アプリの設定",
+    title: "税制の値の対応状況を確かめる",
+    summary: "アプリが計算に使う税制の値と、年分ごとの確認の記録、出典を確認します。",
+    paths: ["/settings/tax-parameters"],
+    sources: [
+      "apps/web/src/features/tax-parameters",
+      "apps/web/src/routes/settings/tax-parameters.tsx",
+      "apps/server/src/routes/tax-parameters.ts",
+      "packages/domain/src/seed/tax-parameter-reviews.ts",
+    ],
+    start: "「設定」→「税制の値」。決算書の見出しの下の「税制の値の一覧」からも開けます。",
+    prerequisite: "特にありません。申告する年分を決めておきます。",
+    steps: [
+      [
+        "年分ごとの確認を見る",
+        "「年分ごとの確認」の表で、申告する年分が「確認済み」か「未確認」かと、確認日を確かめます。",
+      ],
+      [
+        "収録している値と出典を確かめる",
+        "「収録している値」の表で、項目ごとの適用の期間と値を確かめます。出典のリンクから、国税庁などの原典を開いて照らし合わせます。",
+      ],
+    ],
+    cautions: [
+      "確認済みは、作者が収録した値を確かめた記録です。税務の助言ではなく、申告内容が正しいことの保証でもありません。",
+      "未確認の年分は、申告の前に出典で自分で確かめてください。期限なしの値は、改正が入るまで古い値を使い続けます。",
+    ],
+    faq: [
+      [
+        "未確認の年分でも決算書は作れるか",
+        "作れます。ただし収録した値が、その年分の改正に追いついていないことがあります。出典で確かめてください。",
+      ],
+      [
+        "値を自分で変えられるか",
+        "この画面は確認用で、値は変えられません。改正への対応は、アプリの更新で行われます。",
+      ],
+    ],
+    related: ["blue-return", "backup"],
+    image: "tax-parameters",
+    caption: "税制の値。①年分ごとの確認 ②収録している値と出典。申告する年分の状況を確かめます。",
   },
 ];
 

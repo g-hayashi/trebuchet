@@ -26,7 +26,7 @@ function renderAt(url: string) {
 }
 
 describe("設定のメニュー（contracts/ui-shell.md §6）", () => {
-  it("セキュリティ・バックアップ・AI・リモートへのリンクがあり、今のページに aria-current が付く", async () => {
+  it("セキュリティ・バックアップ・AI・リモート・税制の値へのリンクがあり、今のページに aria-current が付く", async () => {
     renderAt("/settings/ai");
     const nav = await screen.findByRole("navigation", { name: "設定のメニュー" });
     const links = within(nav).getAllByRole("link");
@@ -35,6 +35,7 @@ describe("設定のメニュー（contracts/ui-shell.md §6）", () => {
       ["バックアップ", "/settings/backup"],
       ["AI", "/settings/ai"],
       ["リモート", "/settings/remote"],
+      ["税制の値", "/settings/tax-parameters"],
     ]);
     expect(within(nav).getByRole("link", { name: "AI" })).toHaveAttribute("aria-current", "page");
   });
