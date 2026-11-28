@@ -1,12 +1,12 @@
 <!--
 Sync Impact Report
-- Version: 2.0.2 → 2.0.3（PATCH: 理由の注記の削除。原則の意味は変えない）
-- 変更した節: Core Principles の VII（シンプルさと境界）。ドメイン層の規則の「（後の Tauri 化に備える）」を削った
-- 理由: 利用者が Tauri 化を見送った（2026-11-07。docs/requirements.md の §7）。ドメイン層を純粋に保つ規則そのものは、テストのしやすさと層の分離のために残す
-- 影響: なし（規則は変えない）
+- Version: 2.0.3 → 2.1.0（MINOR: Development Workflow の進め方を変更。原則 I〜VI は変えない）
+- 変更した節: Development Workflow（Spec Kit の流れを必須から任意にし、PR 単位の進め方を既定にした）、VII と Governance（Complexity Tracking・Constitution Check の置き場所に PR を加えた）
+- 理由: 2026-11-28、利用者の判断。残る改善は文書・表示・既存の仕組みの拡張が中心で、Spec Kit の成果物の手間が見合わない
+- 影響: AGENTS.md と docs/development.md の「開発の進め方」を PR 単位に合わせた。完了した機能の specs/ は記録として残す
 - 原則の追加・削除・再定義: なし
-- テンプレートへの影響: なし
-- 日付: 2026-11-07
+- テンプレートへの影響: なし（Spec Kit を使う場合のテンプレートはそのまま）
+- 日付: 2026-11-28
 -->
 
 # Trebuchet Constitution
@@ -72,7 +72,7 @@ Sync Impact Report
 
 - ドメイン層は MUST 純粋な TypeScript とし、Hono・React・DB に依存しない。
 - 現在のフェーズで不要な抽象化・汎用化は作らない（YAGNI）。複雑さを持ち込む場合は
-  plan.md の Complexity Tracking に理由を書く。
+  PR の説明（Spec Kit の機能では plan.md の Complexity Tracking）に理由を書く。
 - 外部の依存は、標準機能や既存の依存で代替できない場合に限って追加する。
 
 ## Technical Constraints
@@ -85,8 +85,11 @@ Sync Impact Report
 
 ## Development Workflow
 
-- 機能ごとに Spec Kit の流れに従う: specify → (clarify) → plan → tasks → implement → converge。
-- 仕様は「何を・なぜ」、plan は「どう作るか」を書く。仕様に実装の詳細を書かない。
+- 機能・改善は PR 単位で進める。PR の説明に目的・受け入れの条件・触る不変条件・互換性への影響・
+  実行した検証を書き、新しい画面・API・データを足す機能は `docs/features/` に文書を足す。
+- 鍵・帳簿・取込の整合性に関わる新しい基盤は、Spec Kit の流れ（specify → (clarify) → plan →
+  tasks → implement → converge）で進めてもよい。その場合、仕様は「何を・なぜ」、plan は
+  「どう作るか」を書き、仕様に実装の詳細を書かない。
 - 機能ごとにブランチを切り、`main` へは CI（型検査・lint・テスト）が通った状態でのみマージする。
 - 重要な設計判断は `docs/adr/` に ADR として記録する。
 - AIエージェント向けの作業指示は `AGENTS.md` にまとめ、constitution と矛盾させない。
@@ -98,7 +101,7 @@ Sync Impact Report
 - 改定は、変更内容・理由・影響を Sync Impact Report に記載したうえで行う。
 - バージョンはセマンティックバージョニング: 原則の削除・再定義は MAJOR、原則・節の追加は MINOR、
   文言の明確化は PATCH。
-- plan.md の Constitution Check で各原則への適合を確認する。違反は Complexity Tracking で
-  正当化されない限り認めない。
+- PR のレビュー（Spec Kit の機能では plan.md の Constitution Check）で各原則への適合を確認する。
+  違反は理由が正当化されない限り認めない。
 
-**Version**: 2.0.3 | **Ratified**: 2026-10-18 | **Last Amended**: 2026-11-07
+**Version**: 2.1.0 | **Ratified**: 2026-10-18 | **Last Amended**: 2026-11-28

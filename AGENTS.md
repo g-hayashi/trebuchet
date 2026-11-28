@@ -60,8 +60,9 @@ apps/server ──→ packages/schema
 
 ## 開発の進め方
 
-全機能（001〜）の `tasks.md` に共通のルール。**各規則の詳細（関数名、置き場所、例外の扱い）は [docs/development.md](docs/development.md)**。各 `tasks.md` の「全タスク共通のルール」は、これに従うことと、その機能に固有の規則だけを書く。
+全機能に共通のルール。**各規則の詳細（関数名、置き場所、例外の扱い）は [docs/development.md](docs/development.md)**。
 
+- **2026-11-28 からは PR 単位で進める**（Spec Kit と `tasks.md` は使わない）。PR の説明に目的・受け入れの条件・触る INV・互換性・検証を書き、新しい画面・API・データを足す機能は最初のコミットで `docs/features/<NNN>-*.md`（015 から）を足す。詳細は docs/development.md の「PR 単位の進め方」。
 - **テストを先に書く（TDD）**（Constitution V）。失敗するテストを確認してから実装する。
 - **複数回書くユースケースは `TenantUnitOfWork` の中で書く**。fn が `err` か例外で全部巻き戻る。ルートで `db.transaction` を張らず、UnitOfWork を別の `run` の中から呼ばない。
 - **監査の記録は `auditEntry`（domain の `audit.ts`）で作る**。
@@ -81,8 +82,8 @@ apps/server ──→ packages/schema
 - **マイグレーション**: `drizzle-kit generate` の後、新しい表の `);` を `) STRICT;` に置き換える（001/R2、001/T024）。トリガー・ビュー・部分 UNIQUE は `--custom` の手書きの SQL。
 - **公開済みで利用者がいる**（2026-11-16 から）。更新した版で、前の版のデータ（DB・証憑・`.tbk`・`localStorage`）が開けない・エラーになる・消える変更をしない。マイグレーションは足すだけ（適用済みのファイルを書き換えない・消さない）で、既存の行があっても通す。読む形式を変えるときは旧形式の読み込みを残し、旧版のデータを新版で開くテストを足す。機能・画面・API の削除と大きな振る舞いの変更は、利用者の承認を得てから。詳細は [docs/development.md](docs/development.md) の「互換性」。
 - **部下（サブエージェント）への指示**: 担当のプロジェクトのテストだけを実行させる（`pnpm vitest run --project <name>`）。整形は触ったファイルだけ、変更は Edit / Write で行う。全体の検証は最後にメインが 1 回行う。
-- **コミットメッセージは Conventional Commits**（タスク ID を入れる）。
-- **tasks.md は 1 タスク 1 行を 500 字程度までにする**。細部は research・data-model・contracts の節に置き、節の番号で参照する。
+- **コミットメッセージは Conventional Commits**（Spec Kit の機能ではタスク ID を入れる）。
+- **tasks.md は 1 タスク 1 行を 500 字程度までにする**（Spec Kit で進める機能）。細部は research・data-model・contracts の節に置き、節の番号で参照する。
 
 ## 機能ごとの文書
 
@@ -111,12 +112,12 @@ apps/server ──→ packages/schema
 
 - **実データ**: `work/` を読むのは `scripts/verify-freee-import.ts` と `scripts/verify-tax-return.ts` だけ（002・003）。出力・実データの数値・取引先名・摘要・按分率をコミット・文書・`tasks.md` に書かない。テストのフィクスチャは合成（`packages/domain/test/fixtures/`。作り方と検算は各 `README.md`）。
 - **認証**: 全 `/api` に Host → CSRF → 認証の順で検査を掛ける。公開の手続きは domain の `requiresAuth` の一覧だけ（INV-29）。許す Host・オリジン・RP ID は `apps/server/src/lib/origin.ts` の 1 か所。**認証を無効にする設定・環境変数・テスト用の分岐を本番のコードに作らない**（004）。
-- **鍵**: DK・DB の鍵・バックアップと証憑の鍵・回復キー・セッションのトークンを、平文でディスク・ログ・環境変数・応答に出さない（INV-51・61）。施錠中は registry・事業体・証憑を開けない（`VaultLockedError`、401 `LOCKED`）（008・010）。
+- **鍵**: DK・DB の鍵・バックアップと証憑の鍵・回復キー・セッションのトークンを、平文でディスク・ログ・環境変数・応答に出さない（INV-51・61）。施錠中は registry・事業体・証憑を開けない（`VaultLockedError`、401 `LOCKED`）（008・010）。鍵・認証・AI へ送る情報を変えたら、利用者向けの要約 `docs/security.md` も直す。
 - **AI へ送る情報**: `buildAiPayload`（明細）・`buildJournalEntryPayload`（仕訳の入力）を通したものだけ（INV-45）。例外は証憑の画像の `ReceiptReader` の 1 経路だけ（010、ADR 0014）。列の案の AI は端末内だけ（INV-48）。値の読み取りはプログラムだけで、AI の出力は Zod で検証する（006・007・010・011）。テストは `fm`・外部の AI を呼ばず偽物を使う。
 - **AI の評価**: プロンプト・推定の経路・時間切れの値を変えるときは、変更の前後で `pnpm eval:columns`（007）／`eval:statements`（011）／`eval:receipts`（010）を実行して比べる（Constitution IV）。結果は `.tmp/eval-*/` に件数と割合だけを残す。
 - **税制の値・償却率**: `seed/` の正本とマイグレーションの**両方**に、適用の期間と出典の URL つきで足す（003・009）。
 - **仕訳を作る機能の仕訳**: 請求・入金の仕訳は `JOURNAL_LINKED` で通常の訂正・取消を拒む（005）。決算整理（按分・償却）は案を利用者が確かめて `createJournal` で登録する（003・009）。明細の承認だけが明細から仕訳を作る（006）。
-- **作らないもの**: 銀行の自動連携（006）、申告の控えの表とアプリの中の評価（011 で削除）、互換の別名（007）。
+- **作らないもの**: 銀行の自動連携（006、ADR 0017）、申告の控えの表とアプリの中の評価（011 で削除）、互換の別名（007）。
 - **web**: 各画面で `variant="default"` のボタンは 1 つ（011 の ui-shell §7）。ブラウザに覚える値は `localStorage`（DB・API に足さない）。
 - **マニュアル**: 利用者の操作・表示・制約を変えたら、`docs/features/012-app-manual.md` の「更新手順」に従って対象の記事と画像を更新し、`pnpm manual:check` を通す（Codex では `$app-manual` が同じ手順を行う）。画像と本文の確認はコミットの前に行う。
 
@@ -128,14 +129,14 @@ apps/server ──→ packages/schema
 
 ## 仕様と文書
 
-- Spec Kit の成果物は `specs/<NNN-feature>/`（001〜011、013、014）に置く: `spec.md`、`plan.md`、`research.md`、`data-model.md`、`quickstart.md`、`tasks.md`、`contracts/`、`checklists/`。例外: 008 は `design.md` と `tasks.md` だけ、012 は `docs/features/012-app-manual.md` だけ（`specs/` にない）。完了した機能の `tasks.md` と `checklists/` は記録として残す。
+- Spec Kit で進めた機能（014 まで）の成果物は `specs/<NNN-feature>/`（001〜011、013、014）にある: `spec.md`、`plan.md`、`research.md`、`data-model.md`、`quickstart.md`、`tasks.md`、`contracts/`、`checklists/`。例外: 008 は `design.md` と `tasks.md` だけ、012 は `docs/features/012-app-manual.md` だけ（`specs/` にない）。完了した機能の `tasks.md` と `checklists/` は記録として残す。
 - **番号は機能ごとに振り直される**（research の R、タスクの T）。他の機能の番号を指すときは `001/R6`、`005/T024` の形で機能の番号をつける。不変条件の INV だけは通し番号（`specs/INVARIANTS.md`）。
 - Spec Kit のテンプレート、スクリプト、憲法（`.specify/memory/constitution.md`）は `.specify/` に置く。
 - Spec Kit のスキルは、Claude Code 用が `.claude/skills/speckit-*`、GitHub Copilot CLI 用が `.github/skills/speckit-*` にある。どちらも `uvx --from git+https://github.com/github/spec-kit.git@v1.2.1 specify integration upgrade <claude|copilot>` で更新する（手で片方だけを直さない）。
 - Claude Code は、CLAUDE.md がないときにこの AGENTS.md を読む。リポジトリに CLAUDE.md を作らない（作る場合は `@AGENTS.md` を取り込む）。`work/` と `data/` の読み取りは `.claude/settings.json` で拒否している。
 - 設計判断は `docs/adr/` に ADR として書く（`NNNN-短い名前.md`、番号は連番。書式は `0001-sqlite-driver.md`）。状態は「採用」か「置き換え: ADR NNNN」。置き換えるときは、古い ADR の状態を書き換え、新しい ADR の「関連」に古い番号を書く。
 - 要件の一覧と各要件の状態は `docs/requirements.md`。
-- **機能の置き場所と固有の規則は `docs/features/<NNN-feature>.md`**（ファイル名は `specs/` と同じ）。新しい機能では AGENTS.md に節を足さず、`docs/features/` に文書を足して「機能ごとの文書」の表に 1 行を足す。機能をまたぐ規則だけを「機能をまたいで守る規則」に書く（AGENTS.md は毎回の文脈に入るので短く保つ）。完了した機能の古い `tasks.md`・plan の「AGENTS.md の〇〇（00N）の節」は、今の `docs/features/00N-*.md` を指す。
+- **機能の置き場所と固有の規則は `docs/features/<NNN-feature>.md`**（014 までは `specs/` と同じ名前。015 からは `specs/` を作らない）。新しい機能では AGENTS.md に節を足さず、`docs/features/` に文書を足して「機能ごとの文書」の表に 1 行を足す。機能をまたぐ規則だけを「機能をまたいで守る規則」に書く（AGENTS.md は毎回の文脈に入るので短く保つ）。完了した機能の古い `tasks.md`・plan の「AGENTS.md の〇〇（00N）の節」は、今の `docs/features/00N-*.md` を指す。
 - 引き継ぎメモはリポジトリにコミットしない（`.tmp/` に置く）。
 - AGENTS.md は憲法と矛盾させない。
 
