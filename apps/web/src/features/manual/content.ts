@@ -415,6 +415,10 @@ export const manualArticles: ManualArticle[] = [
         "取り込んだのに帳票が変わらない",
         "明細の取り込みと仕訳の登録は別です。「一覧と確認」で対象を確認し、承認してから帳票を見直します。",
       ],
+      [
+        "銀行やカードと自動で連携できないか",
+        "できません。銀行のAPIを使うには登録と銀行ごとの契約が要り、画面からの自動取得は止まりやすく規約にも触れるおそれがあるためです。銀行・カードのサイトや家計簿アプリから明細を書き出し、貼り付けるかファイルで取り込みます。列の対応は覚えるので、2回目からは手間が減ります。理由はリポジトリのdocs/adr/0017-no-bank-integration.mdにあります。",
+      ],
     ],
     related: ["statements-review", "statement-settings", "ai"],
     image: "statements-import",
