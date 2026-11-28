@@ -17,3 +17,4 @@ export * from "./recurring.ts";
 export * from "./reports.ts";
 export * from "./statements.ts";
 export * from "./tax-defaults.ts";
+export * from "./tax-parameters.ts";

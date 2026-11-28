@@ -5,7 +5,7 @@ PR 単位で進める最初の機能（`specs/` はない）。収録してい�
 | 層 | 場所 |
 |---|---|
 | 確認の記録（正本。年分・確認日・何を確かめたか） | `packages/domain/src/seed/tax-parameter-reviews.ts`（`TAX_PARAMETER_REVIEWS`、`FIRST_FISCAL_YEAR`） |
-| 対応状況の組み立て（純関数） | `packages/domain/src/blue-return/tax-parameters.ts`（`taxParameterCoverage(reviews, params, today)`） |
+| 対応状況の組み立て（純関数） | `packages/domain/src/blue-return/tax-parameters.ts`（`taxParameterCoverage(reviews, today)`） |
 | API の形 | `packages/schema/src/tax-parameters.ts`（`TaxParametersView`） |
 | ルート | `apps/server/src/routes/tax-parameters.ts`（`GET /api/settings/tax-parameters`。`routes({ clock })`、`app.ts` で `.route("/settings", …)`） |
 | 画面 | `apps/web/src/features/tax-parameters/`（`api.ts`、`labels.ts`、`TaxParametersPage.tsx`）、`apps/web/src/routes/settings/tax-parameters.tsx`。設定のナビ（`routes/settings/route.tsx` の `SETTINGS_NAV`）に「税制の値」を足す |

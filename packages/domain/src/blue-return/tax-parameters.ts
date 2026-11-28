@@ -1,4 +1,29 @@
+import type { TaxYearCoverage } from "@trebuchet/schema";
+import { FIRST_FISCAL_YEAR, type TaxParameterReview } from "../seed/tax-parameter-reviews.ts";
 import type { StraightLineRate, TaxParameter, TaxParameterKey } from "../types.ts";
+
+/**
+ * 年分ごとの税制の値の対応状況（015）。
+ * 年分は `FIRST_FISCAL_YEAR` から `max(確認済みの最大の年分, today の年 + 1)` まで昇順で全部。
+ * 確認済みは `reviews` にある年分だけ（値の `effectiveTo` から推し量らない）。today は `YYYY-MM-DD`
+ */
+export function taxParameterCoverage(
+  reviews: readonly TaxParameterReview[],
+  today: string,
+): TaxYearCoverage[] {
+  const byYear = new Map(reviews.map((r) => [r.fiscalYear, r]));
+  const last = Math.max(FIRST_FISCAL_YEAR, ...byYear.keys(), Number(today.slice(0, 4)) + 1);
+  const years: TaxYearCoverage[] = [];
+  for (let fiscalYear = FIRST_FISCAL_YEAR; fiscalYear <= last; fiscalYear++) {
+    const review = byYear.get(fiscalYear);
+    years.push(
+      review === undefined
+        ? { fiscalYear, status: "unreviewed", reviewedOn: null, note: null }
+        : { fiscalYear, status: "reviewed", reviewedOn: review.reviewedOn, note: review.note },
+    );
+  }
+  return years;
+}
 
 /**
  * 耐用年数と取得日から定額法の償却率の行を決める（009 R2）。
