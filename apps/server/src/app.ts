@@ -34,6 +34,7 @@ import { backupRoutes } from "./routes/backup.ts";
 import { blueReturnRoutes } from "./routes/blue-return.ts";
 import { deferredAssetRoutes } from "./routes/deferred-assets.ts";
 import { entitiesRoutes, entityRoutes } from "./routes/entities.ts";
+import { exportRoutes } from "./routes/export.ts";
 import { fixedAssetRoutes } from "./routes/fixed-assets.ts";
 import { homeRoutes } from "./routes/home.ts";
 import { importRoutes } from "./routes/imports.ts";
@@ -70,6 +71,7 @@ function tenantRoutes(
     .route("/", journalRoutes(options))
     .route("/", journalDraftRoutes(options))
     .route("/", reportRoutes)
+    .route("/", exportRoutes(options))
     .route("/", homeRoutes(options))
     .route("/", importRoutes(options))
     .route("/", blueReturnRoutes(options))

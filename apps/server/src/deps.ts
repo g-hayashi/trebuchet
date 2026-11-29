@@ -36,6 +36,7 @@ import {
   cleanupPreparingEntities,
   type DemoAssets,
   type DemoEntityDeps,
+  type ExportDeps,
   err,
   type HomeDeps,
   type IdGenerator,
@@ -227,6 +228,16 @@ export function homeDeps(db: TenantDb): HomeDeps {
     recurring: { uow: createRecurringUnitOfWork(db) },
     blueReturn: blueReturnDeps(db),
     ledger: new DrizzleLedgerRepository(db),
+  };
+}
+
+/** 書き出し（016）の依存。読み取りだけ。帳票・ホーム・請求・証憑と同じストアを使う */
+export function exportDeps(db: TenantDb): ExportDeps {
+  return {
+    blueReturn: blueReturnDeps(db),
+    ledger: new DrizzleLedgerRepository(db),
+    invoicing: { uow: createInvoicingUnitOfWork(db) },
+    receipts: { uow: createReceiptUnitOfWork(db) },
   };
 }
 

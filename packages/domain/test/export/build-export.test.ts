@@ -235,6 +235,34 @@ describe("buildExport", () => {
     expect(rows.map((r) => r[0])).toEqual(["r-in", "r-none"]);
   });
 
+  it("仕訳.csv のタグの列に、タグの名前を出す（複数は読点で区切る）", () => {
+    const t = setup();
+    t.masters.insertTag({ id: "tag-1", name: "案件A" });
+    t.masters.insertTag({ id: "tag-2", name: "出張" });
+    t.journal("2026-02-01", 1100, {
+      lines: [
+        {
+          side: "debit",
+          accountId: t.accountId("普通預金"),
+          amount: 1100,
+          tagIds: ["tag-1", "tag-2"],
+        },
+        { side: "credit", accountId: t.accountId("売上高"), amount: 1100 },
+      ],
+    });
+    const rows = simpleRows(t.files().get("仕訳.csv") ?? "").slice(1);
+    expect(rows.map((r) => r[15])).toEqual(["案件A、出張", ""]);
+  });
+
+  it("個人の事業体でなければ固定資産台帳.csv を省き、ほかのファイルは出す", () => {
+    const t = setup();
+    const profile = t.masters.getProfile();
+    if (profile === undefined) throw new Error("profile");
+    t.masters.saveProfile({ ...profile, kind: "corporation" });
+    const paths = unwrap(buildExport(t.deps, { year: 2026 })).files.map((f) => f.path);
+    expect(paths).toEqual(PATHS.filter((p) => p !== "固定資産台帳.csv"));
+  });
+
   it("読み出しだけで、帳簿を変えない", () => {
     const t = setup();
     t.journal("2026-02-01", 1100);
