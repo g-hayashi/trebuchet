@@ -1,4 +1,4 @@
-import { type GeneralLedger, ReceiptQuery } from "@trebuchet/schema";
+import { ReceiptQuery } from "@trebuchet/schema";
 import { toFixedAssetsCsv } from "../export/fixed-assets.ts";
 import { toFreeeJournalCsv } from "../export/freee.ts";
 import { toGeneralLedgerAllCsv } from "../export/general-ledger.ts";
@@ -19,7 +19,7 @@ import { type InvoicingDeps, withholdingSummary } from "./invoicing.ts";
 import { requirePeriod } from "./masters.ts";
 import {
   getBalanceSheet,
-  getGeneralLedger,
+  getGeneralLedgers,
   getJournalBook,
   getProfitAndLoss,
   getTrialBalance,
@@ -138,7 +138,7 @@ export function buildExport(
   if (assets.ok) {
     files.push({
       path: "固定資産台帳.csv",
-      text: toFixedAssetsCsv(assets.value, names.accountName),
+      text: toFixedAssetsCsv(assets.value, names.accountName, year),
     });
   } else if (assets.error.code !== "ENTITY_KIND_UNSUPPORTED") {
     return assets;
@@ -161,16 +161,15 @@ export function buildExport(
   const balanceSheet = getBalanceSheet(deps.blueReturn, { asOf: period.endDate });
   if (!balanceSheet.ok) return balanceSheet;
 
-  const ledgers: GeneralLedger[] = [];
-  for (const row of trial.value.rows) {
-    const ledger = getGeneralLedger(deps.blueReturn, { ...range, accountId: row.accountId });
-    if (!ledger.ok) return ledger;
-    ledgers.push(ledger.value);
-  }
+  const ledgers = getGeneralLedgers(deps.blueReturn, {
+    ...range,
+    accountIds: trial.value.rows.map((row) => row.accountId),
+  });
+  if (!ledgers.ok) return ledgers;
 
   files.push(
     { path: "帳票/仕訳帳.csv", text: toCsv(book.value) },
-    { path: "帳票/総勘定元帳.csv", text: toGeneralLedgerAllCsv(ledgers) },
+    { path: "帳票/総勘定元帳.csv", text: toGeneralLedgerAllCsv(ledgers.value) },
     { path: "帳票/試算表.csv", text: toCsv(trial.value) },
     { path: "帳票/損益計算書.csv", text: toCsv(profitAndLoss.value) },
     { path: "帳票/貸借対照表.csv", text: toCsv(balanceSheet.value) },

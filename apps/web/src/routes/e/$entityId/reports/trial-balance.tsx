@@ -5,7 +5,7 @@ import { TableCell, TableRow } from "@/components/ui/table";
 import { AccountLink } from "@/features/reports/AccountLink";
 import { type TrialBalance, trialBalanceQuery } from "@/features/reports/api";
 import { CsvLink, PeriodPicker } from "@/features/reports/controls";
-import { useReportRange } from "@/features/reports/periods";
+import { rangeLabel, useReportRange } from "@/features/reports/periods";
 import { BalancedBadge, ReportPage } from "@/features/reports/ReportPage";
 import {
   Amount,
@@ -72,6 +72,7 @@ function TrialBalancePage() {
       entityId={entityId}
       title="残高試算表"
       range={range}
+      printScope={range && rangeLabel(range)}
       error={periodsError ?? report.error}
       warnings={data?.warnings}
       controls={

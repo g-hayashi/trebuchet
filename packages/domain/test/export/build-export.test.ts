@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { toFreeeJournalCsv } from "../../src/export/freee.ts";
 import { toCsv } from "../../src/reports/csv.ts";
+import { STRAIGHT_LINE_RATES } from "../../src/seed/depreciation-rates.ts";
 import { TAX_PARAMETERS } from "../../src/seed/tax-parameters.ts";
 import type { FixedAsset } from "../../src/types.ts";
 import { createJournal } from "../../src/usecases/create-journal.ts";
@@ -189,6 +190,82 @@ describe("buildExport", () => {
     expect(rows[1]?.[0]).toBe("ノートパソコン");
     expect(rows[1]?.[8]).toBe("工具器具備品");
     expect(rows[1]?.[17]).toBe("200000");
+  });
+
+  it("固定資産台帳.csv: 前年末までの償却累計額は年度の計算から出し、登録値は別の列に残す", () => {
+    const t = setup();
+    t.closing.straightLineRates = [...STRAIGHT_LINE_RATES];
+    const base: FixedAsset = {
+      id: "fa-sl",
+      name: "車両",
+      quantity: null,
+      acquiredOn: "2025-01-10",
+      acquisitionCost: 200_000,
+      method: "straight_line",
+      usefulLifeYears: 4,
+      inServiceOn: "2025-01-10",
+      priorAccumulated: 0,
+      priorThroughYear: null,
+      businessRatio: 10000,
+      assetAccountId: t.accountId("工具器具備品"),
+      linkedJournalId: null,
+      note: null,
+      disposedOn: null,
+      disposalKind: null,
+      createdAt: NOW,
+      updatedAt: NOW,
+    };
+    t.closing.upsertFixedAsset(base);
+    t.closing.upsertFixedAsset({
+      ...base,
+      id: "fa-reg",
+      name: "登録済み",
+      acquiredOn: "2020-01-10",
+      inServiceOn: null,
+      acquisitionCost: 100_000,
+      priorAccumulated: 40_000,
+      priorThroughYear: 2025,
+    });
+    t.closing.upsertFixedAsset({
+      ...base,
+      id: "fa-small",
+      name: "少額",
+      method: "small_asset_28_2",
+      usefulLifeYears: null,
+      acquiredOn: "2025-06-01",
+      inServiceOn: null,
+      acquisitionCost: 150_000,
+    });
+    const header = simpleRows(t.files().get("固定資産台帳.csv") ?? "")[0] ?? [];
+    const col = (name: string) => header.indexOf(name);
+    const rowsOf = (year: number) =>
+      new Map(
+        simpleRows(t.files(year).get("固定資産台帳.csv") ?? "")
+          .slice(1)
+          .map((r) => [r[0], r]),
+      );
+    const accumulated = col("前年末までの償却累計額");
+    const registered = col("登録した償却累計額");
+    const throughYear = col("登録した累計の年分");
+    expect(accumulated).toBeGreaterThan(-1);
+    expect(registered).toBeGreaterThan(-1);
+    expect(throughYear).toBeGreaterThan(-1);
+
+    const y2026 = rowsOf(2026);
+    // 定額法: 2025 年に 12 か月分（200,000 × 0.25）を償却済み
+    expect(y2026.get("車両")?.[accumulated]).toBe("50000");
+    expect(y2026.get("車両")?.[registered]).toBe("0");
+    expect(y2026.get("車両")?.[throughYear]).toBe("");
+    // 登録した累計（2025 年分まで）から 2026 年度の期首まで
+    expect(y2026.get("登録済み")?.[accumulated]).toBe("40000");
+    expect(y2026.get("登録済み")?.[registered]).toBe("40000");
+    expect(y2026.get("登録済み")?.[throughYear]).toBe("2025");
+    // 少額の特例: 取得の翌年度は全額が累計
+    expect(y2026.get("少額")?.[accumulated]).toBe("150000");
+
+    const y2025 = rowsOf(2025);
+    expect(y2025.get("車両")?.[accumulated]).toBe("0");
+    expect(y2025.get("少額")?.[accumulated]).toBe("0");
   });
 
   it("源泉徴収.csv: 年間の入金を 1 行 1 入金で出す。他の年の入金は含まない", () => {

@@ -9,7 +9,7 @@
 | ZIP | `apps/server/src/lib/zip.ts`（`node:zlib` の `deflateRawSync`・`crc32`。依存は足さない） |
 | ルート | `apps/server/src/routes/export.ts`（`GET /api/entities/:entityId/export/:year`。ZIP を `attachment` で返す） |
 | 画面 | `apps/web/src/features/export/`（`api.ts`、`ExportPage.tsx`）、`apps/web/src/routes/e/$entityId/export.tsx`。事業体のナビ「決算・申告」に「Export」を足す（画面の名前は Export。注意書きの動詞は「書き出す」のまま） |
-| 帳票の印刷 | 帳票 5 画面（`routes/e/$entityId/reports/`）に `@media print` の CSS を足し、ブラウザの「PDF に保存」で PDF にする |
+| 帳票の印刷 | 帳票 5 画面（`routes/e/$entityId/reports/`）に `@media print` の CSS を足し、ブラウザの「PDF に保存」で PDF にする。操作部（`no-print`）は隠すので、対象期間・基準日・総勘定元帳の科目を、印刷のときだけ出す見出し（`.print-only`。`ReportPage` の `printScope`）で紙に残す |
 | マニュアル | 記事 `export`（`features/manual/content.ts`）、撮影 `apps/web/e2e/manual.capture.ts` |
 
 ## ZIP の中身（年度ごと）
@@ -18,7 +18,7 @@
 |---|---|
 | `仕訳.csv` | 年度の全仕訳（取消も含む）を 1 行 1 明細で。仕訳 ID・仕訳番号・状態（有効・取消）・訂正元の仕訳 ID を付け、訂正・取消の関係を追えるようにする |
 | `freee形式_仕訳帳.csv` | 有効な仕訳を freee の取込（振替伝票 →「他社会計ソフト仕訳のインポート」）の列で。仕訳番号を伝票番号にする |
-| `固定資産台帳.csv` | 資産と年度の償却額（009） |
+| `固定資産台帳.csv` | 資産と年度の償却額（009）。「前年末までの償却累計額」は年度の償却の計算（取得価額 − 期首の未償却残高。少額の特例は取得の翌年度以後なら取得価額）から出し、登録値は「登録した償却累計額」「登録した累計の年分」の列に残す |
 | `源泉徴収.csv` | 年間の源泉徴収の入金を 1 行 1 入金で（013） |
 | `証憑.csv` | 証憑の一覧（ファイル名・日付・金額・取引先・紐づく仕訳 ID）。原本は入れない |
 | `帳票/*.csv` | 仕訳帳・総勘定元帳・試算表・損益計算書・貸借対照表（既存の `toCsv`） |

@@ -13,7 +13,7 @@ import type { MasterRepository, ReportRepository } from "../ports.ts";
 import { buildBalanceSheet, compareBalanceSheet } from "../reports/balance-sheet.ts";
 import { computeBalances } from "../reports/balances.ts";
 import { isActive } from "../reports/common.ts";
-import { buildGeneralLedger } from "../reports/general-ledger.ts";
+import { buildGeneralLedger, buildGeneralLedgers } from "../reports/general-ledger.ts";
 import { buildJournalBook } from "../reports/journal-book.ts";
 import { buildProfitAndLoss, compareProfitAndLoss } from "../reports/profit-and-loss.ts";
 import { buildTrialBalance } from "../reports/trial-balance.ts";
@@ -172,6 +172,32 @@ export function getGeneralLedger(
     subAccount,
   });
   return ok({ ...report, warnings: warningsOf(data, range.to) });
+}
+
+/**
+ * 複数の科目の総勘定元帳（016 の書き出し）。年度のデータ（科目・期首残高・仕訳の行）を 1 回だけ読み、
+ * `accountIds` の順に、`getGeneralLedger`（補助科目なし）と同じ元帳を返す（警告は付けない）。
+ * 科目がなければ ACCOUNT_NOT_FOUND
+ */
+export function getGeneralLedgers(
+  deps: ReportDeps,
+  params: ReportRange & { accountIds: readonly string[] },
+): Result<GeneralLedger[]> {
+  const range = { from: params.from, to: params.to };
+  const period = resolvePeriod(deps, range);
+  if (!period.ok) return period;
+  const data = loadPeriod(deps, period.value, range.to);
+  const known = new Set(data.accounts.map((a) => a.id));
+  const missing = params.accountIds.find((id) => !known.has(id));
+  if (missing !== undefined) return err(accountNotFoundError(missing));
+  return ok(
+    buildGeneralLedgers({
+      ...data,
+      ...range,
+      periodStart: data.period.startDate,
+      accountIds: params.accountIds,
+    }),
+  );
 }
 
 export type StatementOptions = { compare?: ReportCompare | undefined };

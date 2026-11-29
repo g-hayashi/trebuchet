@@ -1,6 +1,7 @@
 /*
  * 帳票（仕訳帳・総勘定元帳・試算表・損益計算書・貸借対照表）の印刷（016）。画面では何も変えない。
  * 帳票の画面（.report-print）が開いているときだけ、タイトル・表・警告を残し、ヘッダー・ナビ・操作は出さない。
+ * 操作（期間・基準日・科目の選択）を隠す代わりに、対象を示す見出し（.print-only）を印刷のときだけ出す。
  * 請求書（src/print.css）・決算書（blue-return/print.css）の印刷には触れない。
  * 余白は名前つきのページで 12mm にする（全体の @page は請求書のために余白 0）。
  * 名前つきのページに対応しないブラウザでは、ブラウザの印刷の設定の余白になる。
@@ -10,7 +11,16 @@
   margin: 12mm;
 }
 
+/* 印刷だけに出す見出し（対象期間・基準日・科目）。画面では隠す */
+.report-print .print-only {
+  display: none;
+}
+
 @media print {
+  .report-print .print-only {
+    display: block;
+  }
+
   .report-print {
     page: report;
     color: #000;

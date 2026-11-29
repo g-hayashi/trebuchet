@@ -47,7 +47,7 @@ const accountName = (id: string) => `科目[${id}]`;
 
 describe("toFixedAssetsCsv（固定資産台帳.csv）", () => {
   it("資産の項目と年度の償却額を 1 資産 1 行で出す", () => {
-    const rows = simpleRows(toFixedAssetsCsv([asset()], accountName));
+    const rows = simpleRows(toFixedAssetsCsv([asset()], accountName, 2026));
     expect(rows[0]).toEqual([
       "名称",
       "数量",
@@ -58,7 +58,7 @@ describe("toFixedAssetsCsv（固定資産台帳.csv）", () => {
       "耐用年数",
       "事業専用割合（%）",
       "資産の科目",
-      "前年までの償却累計額",
+      "前年末までの償却累計額",
       "除却日",
       "除却の種類",
       "備考",
@@ -72,6 +72,8 @@ describe("toFixedAssetsCsv（固定資産台帳.csv）", () => {
       "除却額",
       "除却の必要経費算入額",
       "計算できない理由",
+      "登録した償却累計額",
+      "登録した累計の年分",
     ]);
     expect(rows[1]).toEqual([
       "ノートパソコン",
@@ -97,6 +99,51 @@ describe("toFixedAssetsCsv（固定資産台帳.csv）", () => {
       "0",
       "0",
       "",
+      "0",
+      "",
+    ]);
+  });
+
+  it("前年末までの償却累計額は年度の償却の計算から出し、登録値（年分つき）は別の列に出す", () => {
+    const sl = (
+      openingBookValue: number,
+      over: Partial<FixedAssetWithDepreciation> = {},
+    ): FixedAssetWithDepreciation => {
+      const base = asset();
+      if (base.depreciation === null) throw new Error("fixture");
+      return asset({
+        method: "straight_line",
+        usefulLifeYears: 4,
+        ...over,
+        depreciation: {
+          ...base.depreciation,
+          method: "straight_line",
+          ratePermille: 250,
+          months: 12,
+          openingBookValue,
+        },
+      });
+    };
+    // 2026 年初に供用、登録累計 0 の資産を 2027 年度で出す: 2026 年に 50,000 を償却済み
+    const rows = simpleRows(
+      toFixedAssetsCsv(
+        [
+          sl(150_000),
+          sl(120_000, { priorAccumulated: 30_000, priorThroughYear: 2025 }),
+          asset({ depreciation: null, depreciationError: null, priorAccumulated: 7 }),
+          asset({ acquiredOn: "2027-03-01" }),
+          asset({ acquiredOn: "2025-03-01" }),
+        ],
+        accountName,
+        2027,
+      ),
+    );
+    expect(rows.slice(1).map((r) => [r[9], r[23], r[24]])).toEqual([
+      ["50000", "0", ""],
+      ["80000", "30000", "2025"],
+      ["", "7", ""],
+      ["0", "0", ""],
+      ["200000", "0", ""],
     ]);
   });
 
@@ -130,6 +177,7 @@ describe("toFixedAssetsCsv（固定資産台帳.csv）", () => {
           }),
         ],
         accountName,
+        2026,
       ),
     );
     expect(rows[1]?.slice(3, 8)).toEqual(["2026-07-01", "200000", "定額法", "4", "100"]);
@@ -148,6 +196,7 @@ describe("toFixedAssetsCsv（固定資産台帳.csv）", () => {
           }),
         ],
         accountName,
+        2026,
       ),
     );
     expect(rows[1]?.slice(13, 22)).toEqual(["", "", "", "", "", "", "", "", ""]);
@@ -158,6 +207,7 @@ describe("toFixedAssetsCsv（固定資産台帳.csv）", () => {
     const text = toFixedAssetsCsv(
       [asset({ name: '=A1,"x"', note: "1行目\r\n2行目" })],
       accountName,
+      2026,
     );
     expect(text).toContain(`"'=A1,""x"""`);
     expect(text).toContain('"1行目\r\n2行目"');

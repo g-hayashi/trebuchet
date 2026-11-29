@@ -8,7 +8,7 @@ import {
   PeriodPicker,
   PreviousYearNotice,
 } from "@/features/reports/controls";
-import { useReportRange } from "@/features/reports/periods";
+import { rangeLabel, useReportRange } from "@/features/reports/periods";
 import { ReportPage } from "@/features/reports/ReportPage";
 import { type StatementLine, StatementTable } from "@/features/reports/StatementTable";
 import { CompareSearch, RangeSearch } from "@/features/reports/search";
@@ -74,6 +74,7 @@ function ProfitAndLossPage() {
       entityId={entityId}
       title="損益計算書"
       range={range}
+      printScope={range && rangeLabel(range)}
       error={periodsError ?? report.error}
       warnings={data?.warnings}
       controls={

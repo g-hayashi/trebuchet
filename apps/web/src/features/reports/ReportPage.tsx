@@ -47,6 +47,7 @@ export function ReportPage({
   entityId,
   title,
   range,
+  printScope,
   controls,
   actions,
   error,
@@ -56,6 +57,8 @@ export function ReportPage({
   entityId: string;
   title: string;
   range: DateRange | undefined;
+  /** 印刷だけに出す、帳票の対象（期間・基準日・科目。016）。印刷では操作部を隠すので、紙・PDF に対象を残す。なければ元の見出しのまま */
+  printScope?: string | undefined;
   controls?: ReactNode;
   actions?: ReactNode;
   error: unknown;
@@ -66,7 +69,16 @@ export function ReportPage({
     <main className="report-print grid grid-cols-[minmax(0,1fr)] gap-4">
       <ReportTabs entityId={entityId} range={range} />
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <h1 className="text-xl font-semibold">{title}</h1>
+        <h1
+          className={
+            printScope === undefined ? "text-xl font-semibold" : "no-print text-xl font-semibold"
+          }
+        >
+          {title}
+        </h1>
+        {printScope !== undefined && (
+          <h2 className="print-only text-xl font-semibold">{`${title} ${printScope}`}</h2>
+        )}
         <div className="no-print flex flex-wrap items-center gap-2">
           {actions}
           <PrintButton />
