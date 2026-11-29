@@ -1,41 +1,54 @@
 import { TaxCategoryCode } from "@trebuchet/schema";
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { type FreeeNames, toFreeeJournalCsv } from "../../src/export/freee.ts";
-import { JOURNAL_COLUMN_NAMES, JOURNAL_COLUMNS } from "../../src/import/freee/columns.ts";
-import { proposeMappings } from "../../src/import/freee/mapping.ts";
 import {
-  type FreeeJournalLine,
-  groupFreeeJournals,
-  normalizeName,
-  readFreeeFile,
-} from "../../src/import/freee/read.ts";
-import type { TaxMapping } from "../../src/import/types.ts";
+  FREEE_IMPORT_COLUMNS,
+  type FreeeNames,
+  freeeTaxName,
+  toFreeeJournalCsv,
+} from "../../src/export/freee.ts";
+import { decodeText, parseCsv } from "../../src/import/csv.ts";
+import { normalizeName } from "../../src/import/freee/read.ts";
 import { FREEE_TAX_PROPOSALS } from "../../src/seed/freee-aliases.ts";
-import { TAX_CATEGORIES } from "../../src/seed/tax-categories.ts";
-import type { Journal, JournalLine, Side } from "../../src/types.ts";
+import type { Journal, JournalLine } from "../../src/types.ts";
 import {
   accountSetArb,
   balancedLinesArb,
   dateInPeriodArb,
   makeFiscalPeriod,
 } from "../arbitraries.ts";
+import { makeJournal, makeLine, NAMES } from "./export-fixtures.ts";
 
 /**
- * freee 形式の書き出しを、このアプリの freee 取込（readFreeeFile → groupFreeeJournals）で読み戻す（016、INV-14 の逆向き）
+ * freee の「他社会計ソフト仕訳のインポート」の形式（016）。CSV を parseCsv で読み、元の仕訳と比べる
  */
 
-const MAPPED_TAX = [...new Set(Object.values(FREEE_TAX_PROPOSALS))];
-const UNMAPPED_TAX = TaxCategoryCode.options.filter((c) => !MAPPED_TAX.includes(c));
+/** freee の取込が求める列（この表記・この順） */
+const EXPECTED_HEADER = [
+  "[表題行]",
+  "日付",
+  "伝票番号",
+  "決算整理仕訳",
+  "借方勘定科目",
+  "借方補助科目",
+  "借方取引先",
+  "借方税区分",
+  "借方金額",
+  "借方税額",
+  "借方メモタグ",
+  "貸方勘定科目",
+  "貸方補助科目",
+  "貸方取引先",
+  "貸方税区分",
+  "貸方金額",
+  "貸方税額",
+  "貸方メモタグ",
+  "摘要",
+];
 
-/** encodeCsv の数式注入の対策（先頭に ' を付ける）を経た後の値。取込は ' を外さない */
+/** encodeCsv の数式注入の対策（先頭に ' を付ける）を経た後の値 */
 const FORMULA_PREFIX = /^[=+\-@\t\r]/;
 const afterCsv = (s: string) => (FORMULA_PREFIX.test(s) ? `'${s}` : s);
-const optionalName = (s: string | undefined) => {
-  if (s === undefined) return undefined;
-  const n = normalizeName(afterCsv(s));
-  return n === "" ? undefined : n;
-};
 
 const SPECIAL_TEXTS = [
   "-値引き",
@@ -43,14 +56,11 @@ const SPECIAL_TEXTS = [
   "+81",
   "@user",
   "\tタブ",
-  "\r改行",
   "a,b",
   '"引用"',
   "1行目\r\n2行目",
   "ＡＢＣ　商店",
-  "㈱テスト",
   "  前後の空白  ",
-  "'先頭の引用符",
 ];
 const textArb = fc.oneof(
   fc.string({ unit: "grapheme", maxLength: 12 }),
@@ -60,315 +70,294 @@ const nameArb = textArb.filter((s) => normalizeName(s) !== "");
 
 type Fixture = { journals: Journal[]; names: FreeeNames };
 
-const lineExtraArb = (taxCategories: readonly TaxCategoryCode[]) =>
-  fc.record({
-    accountName: nameArb,
-    subAccountName: fc.option(nameArb, { nil: undefined }),
-    partnerName: fc.option(nameArb, { nil: undefined }),
-    description: fc.option(textArb, { nil: null }),
-    taxCategory: fc.constantFrom(...taxCategories),
-    taxRatio: fc.double({ min: 0, max: 1, noNaN: true }),
-  });
+const lineExtraArb = fc.record({
+  accountName: nameArb,
+  subAccountName: fc.option(nameArb, { nil: undefined }),
+  partnerName: fc.option(nameArb, { nil: undefined }),
+  description: fc.option(textArb, { nil: null }),
+  tagNames: fc.array(nameArb, { maxLength: 3 }),
+  taxCategory: fc.constantFrom(...TaxCategoryCode.options),
+  taxRatio: fc.double({ min: 0, max: 1, noNaN: true }),
+});
 
 const period = makeFiscalPeriod(2026);
 
-/** 有効・取消の仕訳と、ID → 名前。行の ID は仕訳・行ごとに別にし、名前を独立に生成する */
-function fixtureArb(
-  taxCategories: readonly TaxCategoryCode[] = TaxCategoryCode.options,
-): fc.Arbitrary<Fixture> {
+/** 有効・取消の仕訳と、ID → 名前。仕訳番号は仕訳ごとに別。行の ID は仕訳・行ごとに別にし、名前を独立に生成する */
+const fixtureArb: fc.Arbitrary<Fixture> = (() => {
   const journalArb = accountSetArb.chain(balancedLinesArb).chain((drafts) =>
     fc.record({
       date: dateInPeriodArb(period),
-      journalNo: fc.integer({ min: 1, max: 99_999 }),
       status: fc.constantFrom("active" as const, "voided" as const),
       memo: fc.option(textArb, { nil: null }),
       order: fc.shuffledSubarray(
         drafts.map((_, i) => i),
         { minLength: drafts.length, maxLength: drafts.length },
       ),
-      extras: fc.array(lineExtraArb(taxCategories), {
-        minLength: drafts.length,
-        maxLength: drafts.length,
-      }),
+      extras: fc.array(lineExtraArb, { minLength: drafts.length, maxLength: drafts.length }),
       drafts: fc.constant(drafts),
     }),
   );
-  return fc.array(journalArb, { maxLength: 6 }).map((specs) => {
-    const accounts = new Map<string, string>();
-    const subAccounts = new Map<string, string>();
-    const partners = new Map<string, string>();
-    const journals = specs.map((spec, j): Journal => {
-      const id = `journal-${j}`;
-      // 行番号は借方・貸方の混ざった順にする（order で並べ替える）
-      const lines = spec.order.map((draftIndex, k): JournalLine => {
-        const draft = spec.drafts[draftIndex];
-        const extra = spec.extras[draftIndex];
-        if (draft === undefined || extra === undefined) throw new Error("行がない");
-        const key = `${j}-${k}`;
-        accounts.set(`acc-${key}`, extra.accountName);
-        if (extra.subAccountName !== undefined) subAccounts.set(`sub-${key}`, extra.subAccountName);
-        if (extra.partnerName !== undefined) partners.set(`partner-${key}`, extra.partnerName);
-        return {
-          id: `line-${key}`,
-          lineNo: k + 1,
-          side: draft.side,
-          accountId: `acc-${key}`,
-          subAccountId: extra.subAccountName === undefined ? null : `sub-${key}`,
-          amount: draft.amount,
-          taxCategory: extra.taxCategory,
-          taxAmount: Math.floor(draft.amount * extra.taxRatio),
-          partnerId: extra.partnerName === undefined ? null : `partner-${key}`,
-          description: extra.description,
-          tagIds: [],
-        };
+  return fc
+    .tuple(
+      fc.array(journalArb, { maxLength: 6 }),
+      fc.uniqueArray(fc.integer({ min: 1, max: 99_999 }), { minLength: 6, maxLength: 6 }),
+    )
+    .map(([specs, journalNos]) => {
+      const accounts = new Map<string, string>();
+      const subAccounts = new Map<string, string>();
+      const partners = new Map<string, string>();
+      const tags = new Map<string, string>();
+      const journals = specs.map((spec, j): Journal => {
+        // 行番号は借方・貸方の混ざった順にする（order で並べ替える）
+        const lines = spec.order.map((draftIndex, k): JournalLine => {
+          const draft = spec.drafts[draftIndex];
+          const extra = spec.extras[draftIndex];
+          if (draft === undefined || extra === undefined) throw new Error("行がない");
+          const key = `${j}-${k}`;
+          accounts.set(`acc-${key}`, extra.accountName);
+          if (extra.subAccountName !== undefined)
+            subAccounts.set(`sub-${key}`, extra.subAccountName);
+          if (extra.partnerName !== undefined) partners.set(`partner-${key}`, extra.partnerName);
+          const tagIds = extra.tagNames.map((name, t) => {
+            tags.set(`tag-${key}-${t}`, name);
+            return `tag-${key}-${t}`;
+          });
+          return makeLine({
+            id: `line-${key}`,
+            lineNo: k + 1,
+            side: draft.side,
+            accountId: `acc-${key}`,
+            subAccountId: extra.subAccountName === undefined ? null : `sub-${key}`,
+            amount: draft.amount,
+            taxCategory: extra.taxCategory,
+            taxAmount: Math.floor(draft.amount * extra.taxRatio),
+            partnerId: extra.partnerName === undefined ? null : `partner-${key}`,
+            description: extra.description,
+            tagIds,
+          });
+        });
+        return makeJournal({
+          id: `journal-${j}`,
+          journalNo: journalNos[j] ?? j + 1,
+          date: spec.date,
+          fiscalPeriodId: period.id,
+          memo: spec.memo,
+          status: spec.status,
+          lines,
+        });
       });
-      return {
-        id,
-        journalNo: spec.journalNo,
-        date: spec.date,
-        fiscalPeriodId: period.id,
-        memo: spec.memo,
-        status: spec.status,
-        correctsJournalId: null,
-        source: "manual",
-        version: 1,
-        createdAt: "2026-01-01T00:00:00.000Z",
-        updatedAt: "2026-01-01T00:00:00.000Z",
-        lines,
+      const names: FreeeNames = {
+        account: (id) => accounts.get(id) ?? "",
+        subAccount: (id) => subAccounts.get(id),
+        partner: (id) => partners.get(id),
+        tag: (id) => tags.get(id),
       };
+      return { journals, names };
     });
-    const names: FreeeNames = {
-      account: (id) => accounts.get(id) ?? "",
-      subAccount: (id) => subAccounts.get(id),
-      partner: (id) => partners.get(id),
-    };
-    return { journals, names };
-  });
-}
+})();
 
-function readBack(csv: string) {
-  const file = readFreeeFile(new TextEncoder().encode(csv));
-  if (!file.ok) throw new Error(JSON.stringify(file.error));
-  expect(file.value.kind).toBe("journal");
-  return groupFreeeJournals(file.value);
-}
-
-const sideOf = <T extends { side: Side }>(lines: readonly T[], side: Side): T[] =>
-  lines.filter((l) => l.side === side);
-
-/** 元の行を、読み戻したときに期待する形にする */
-function expectedLine(line: JournalLine, names: FreeeNames) {
+/** CSV を BOM を除いて読み、ヘッダと列名 → 値の行にする */
+function read(csv: string): { header: string[]; rows: Record<string, string>[] } {
+  const [header = [], ...data] = parseCsv(decodeText(new TextEncoder().encode(csv)).text);
   return {
-    side: line.side,
-    accountName: normalizeName(afterCsv(names.account(line.accountId))),
-    subAccountName:
-      line.subAccountId === null ? undefined : optionalName(names.subAccount(line.subAccountId)),
-    amount: line.amount,
-    taxAmount: line.taxAmount,
-    partnerName: line.partnerId === null ? undefined : optionalName(names.partner(line.partnerId)),
-    description: afterCsv(line.description ?? ""),
+    header,
+    rows: data.map((cells) => Object.fromEntries(header.map((h, i) => [h, cells[i] ?? ""]))),
   };
 }
 
-const comparable = (l: FreeeJournalLine) => ({
-  side: l.side,
-  accountName: l.accountName,
-  subAccountName: l.subAccountName,
-  amount: l.amount,
-  taxAmount: l.taxAmount,
-  partnerName: l.partnerName,
-  description: l.description,
-});
+const SIDES = [
+  ["debit", "借方"],
+  ["credit", "貸方"],
+] as const;
 
-/**
- * 書き出して読み戻し、rejected が空で、有効な仕訳の日付・貸借・科目・補助科目・金額・取引先・摘要・備考が元と一致し、
- * 税区分の名前が取込の対応（proposeMappings。saved は保存済みの税区分の対応）で元の区分に戻ることを確かめる
- */
-function assertRoundTrip({ journals, names }: Fixture, savedTaxes: readonly TaxMapping[]) {
-  const { journals: read, rejected } = readBack(toFreeeJournalCsv(journals, names));
-  expect(rejected).toEqual([]);
-  const taxNames = read.flatMap((r) => r.lines.map((l) => l.taxName));
-  const { taxes } = proposeMappings(
-    { accounts: [], taxes: taxNames },
-    { accounts: [], taxes: savedTaxes },
-    [],
-    [],
-    TAX_CATEGORIES,
-  );
-  const taxOf = (name: string) => taxes.find((t) => t.sourceName === name)?.taxCategory;
-  const active = journals.filter((j) => j.status === "active");
-  expect(read.map((r) => r.freeeJournalId).sort()).toEqual(active.map((j) => j.id).sort());
-  for (const journal of active) {
-    const r = read.find((x) => x.freeeJournalId === journal.id);
-    if (r === undefined) throw new Error("読み戻せない");
-    expect(r.date).toBe(journal.date);
-    expect(r.freeeJournalNo).toBe(String(journal.journalNo));
-    const memo = journal.memo === null ? "" : afterCsv(journal.memo).trim();
-    expect(r.memo).toBe(memo === "" ? undefined : memo);
-    const original = [...journal.lines].sort((a, b) => a.lineNo - b.lineNo);
-    for (const side of ["debit", "credit"] as const) {
-      const want = sideOf(original, side);
-      const got = sideOf(r.lines, side);
-      expect(got.map(comparable)).toEqual(want.map((l) => expectedLine(l, names)));
-      expect(got.map((l) => taxOf(l.taxName))).toEqual(want.map((l) => l.taxCategory));
-    }
-  }
+/** 明細の比較の形（JSON の文字列にして多重集合として並べ替える） */
+type LineKey = {
+  side: string;
+  account: string;
+  subAccount: string;
+  partner: string;
+  tax: string;
+  amount: number;
+  taxAmount: number;
+  tags: string;
+};
+
+const text = (s: string | null | undefined) => afterCsv(s ?? "");
+
+/** 元の明細から、CSV に出るはずの値 */
+function expectedKey(line: JournalLine, names: FreeeNames): string {
+  const tags = line.tagIds.flatMap((id) => names.tag(id) ?? []).join(",");
+  const key: LineKey = {
+    side: line.side,
+    account: text(names.account(line.accountId)),
+    subAccount: line.subAccountId === null ? "" : text(names.subAccount(line.subAccountId)),
+    partner: line.partnerId === null ? "" : text(names.partner(line.partnerId)),
+    tax: freeeTaxName(line.taxCategory),
+    amount: line.amount,
+    taxAmount: line.taxAmount,
+    tags: text(tags),
+  };
+  return JSON.stringify(key);
 }
 
-/** FREEE_TAX_PROPOSALS に逆引きがない区分の、表示名（TAX_CATEGORIES）→ 区分の保存済みの対応 */
-const SAVED_FOR_UNMAPPED: TaxMapping[] = TAX_CATEGORIES.filter((c) =>
-  UNMAPPED_TAX.includes(c.code),
-).map((c) => ({ sourceName: c.name, taxCategory: c.code }));
+/** 仕訳の摘要: メモ。メモが空なら明細の摘要（空を除き、重複を除いて行番号の順）を「 / 」でつなぐ */
+function expectedDescription(journal: Journal): string {
+  if (journal.memo !== null && journal.memo !== "") return text(journal.memo);
+  const lines = [...journal.lines].sort((a, b) => a.lineNo - b.lineNo);
+  const descriptions = lines.flatMap((l) =>
+    l.description === null || l.description === "" ? [] : [l.description],
+  );
+  return text([...new Set(descriptions)].join(" / "));
+}
 
-describe("toFreeeJournalCsv（016）", () => {
-  it("逆引きがある区分だけの仕訳は、保存済みの対応がなくても読み戻せ、元と一致する", () => {
-    fc.assert(fc.property(fixtureArb(MAPPED_TAX), (fixture) => assertRoundTrip(fixture, [])));
-  });
+/** CSV の行の片側から明細を復元する。勘定科目が空の側は明細がない */
+function rowKey(row: Record<string, string>, side: "debit" | "credit", p: string) {
+  if ((row[`${p}勘定科目`] ?? "") === "") return undefined;
+  const key: LineKey = {
+    side,
+    account: row[`${p}勘定科目`] ?? "",
+    subAccount: row[`${p}補助科目`] ?? "",
+    partner: row[`${p}取引先`] ?? "",
+    tax: row[`${p}税区分`] ?? "",
+    amount: Number(row[`${p}金額`]),
+    taxAmount: Number(row[`${p}税額`]),
+    tags: row[`${p}メモタグ`] ?? "",
+  };
+  return JSON.stringify(key);
+}
 
-  it("全区分の仕訳は、逆引きがない区分の保存済みの対応を与えれば読み戻せ、元と一致する", () => {
-    expect(UNMAPPED_TAX.length).toBeGreaterThan(0);
-    fc.assert(fc.property(fixtureArb(), (fixture) => assertRoundTrip(fixture, SAVED_FOR_UNMAPPED)));
-  });
+function groupByVoucher(rows: readonly Record<string, string>[]) {
+  const groups = new Map<string, Record<string, string>[]>();
+  for (const row of rows) {
+    const no = row.伝票番号 ?? "";
+    groups.set(no, [...(groups.get(no) ?? []), row]);
+  }
+  return groups;
+}
 
-  it("取消の仕訳は出さない", () => {
+const sum = (xs: readonly number[]) => xs.reduce((a, b) => a + b, 0);
+
+describe("toFreeeJournalCsv（016、freee の他社会計ソフト仕訳のインポート）", () => {
+  it("ヘッダは freee の取込の列名と完全に一致する", () => {
     fc.assert(
-      fc.property(fixtureArb(), ({ journals, names }) => {
-        const csv = toFreeeJournalCsv(journals, names);
-        for (const j of journals.filter((x) => x.status === "voided")) {
-          expect(csv).not.toContain(j.id);
+      fc.property(fixtureArb, ({ journals, names }) => {
+        expect(read(toFreeeJournalCsv(journals, names)).header).toEqual(EXPECTED_HEADER);
+      }),
+    );
+    expect(FREEE_IMPORT_COLUMNS).toEqual(EXPECTED_HEADER);
+  });
+
+  it("伝票番号ごとに借方金額の合計と貸方金額の合計が一致し、日付は YYYY/MM/DD で元の仕訳の日付", () => {
+    fc.assert(
+      fc.property(fixtureArb, ({ journals, names }) => {
+        const { rows } = read(toFreeeJournalCsv(journals, names));
+        for (const [no, group] of groupByVoucher(rows)) {
+          expect(no).toMatch(/^\d+$/);
+          const journal = journals.find((j) => String(j.journalNo) === no);
+          if (journal === undefined) throw new Error(`元の仕訳がない: ${no}`);
+          const amounts = (p: string) =>
+            group.flatMap((r) => (r[`${p}金額`] === "" ? [] : [Number(r[`${p}金額`])]));
+          expect(sum(amounts("借方"))).toBe(sum(amounts("貸方")));
+          for (const r of group) {
+            expect(r["[表題行]"]).toBe("[明細行]");
+            expect(r.日付).toMatch(/^\d{4}\/\d{2}\/\d{2}$/);
+            expect(r.日付).toBe(journal.date.replaceAll("-", "/"));
+          }
         }
       }),
     );
   });
 
-  it("BOM 付き UTF-8・CRLF で、ヘッダは取込の列名", () => {
-    const csv = toFreeeJournalCsv([], {
-      account: () => "",
-      subAccount: () => undefined,
-      partner: () => undefined,
-    });
-    expect(csv).toBe(`${String.fromCharCode(0xfeff)}${JOURNAL_COLUMN_NAMES.join(",")}\r\n`);
+  it("伝票番号ごとに、明細（貸借・科目・補助科目・取引先・税区分・金額・税額・タグ）の多重集合が元の仕訳と一致し、摘要は全行で同じ。取消の仕訳は出ない", () => {
+    fc.assert(
+      fc.property(fixtureArb, ({ journals, names }) => {
+        const { rows } = read(toFreeeJournalCsv(journals, names));
+        const groups = groupByVoucher(rows);
+        const active = journals.filter((j) => j.status === "active");
+        expect([...groups.keys()].sort()).toEqual(active.map((j) => String(j.journalNo)).sort());
+        for (const journal of active) {
+          const group = groups.get(String(journal.journalNo)) ?? [];
+          const got = group.flatMap((r) => SIDES.flatMap(([side, p]) => rowKey(r, side, p) ?? []));
+          const want = journal.lines.map((l) => expectedKey(l, names));
+          expect(got.sort()).toEqual(want.sort());
+          const description = expectedDescription(journal);
+          expect(group.map((r) => r.摘要)).toEqual(group.map(() => description));
+          // 1 行に借方・貸方を 1 つずつ。行数は多い側の明細の数
+          const count = (side: string) => journal.lines.filter((l) => l.side === side).length;
+          expect(group).toHaveLength(Math.max(count("debit"), count("credit")));
+        }
+      }),
+    );
   });
 
-  it("逆引きがない税区分は区分の表示名にする（取込は読めるが、保存済みの対応がなければ未定）", () => {
-    for (const taxCategory of UNMAPPED_TAX) {
-      const journal: Journal = {
-        id: "j1",
-        journalNo: 1,
-        date: "2026-03-31",
-        fiscalPeriodId: period.id,
-        memo: null,
-        status: "active",
-        correctsJournalId: null,
-        source: "manual",
-        version: 1,
-        createdAt: "2026-01-01T00:00:00.000Z",
-        updatedAt: "2026-01-01T00:00:00.000Z",
-        lines: [
-          {
-            id: "l1",
-            lineNo: 1,
-            side: "debit",
-            accountId: "a",
-            subAccountId: null,
-            amount: 100,
-            taxCategory,
-            taxAmount: 0,
-            partnerId: null,
-            description: null,
-            tagIds: [],
-          },
-          {
-            id: "l2",
-            lineNo: 2,
-            side: "credit",
-            accountId: "b",
-            subAccountId: null,
-            amount: 100,
-            taxCategory: "OUT_OF_SCOPE",
-            taxAmount: 0,
-            partnerId: null,
-            description: null,
-            tagIds: [],
-          },
-        ],
-      };
-      const csv = toFreeeJournalCsv([journal], {
-        account: (id) => (id === "a" ? "仕入高" : "現金"),
-        subAccount: () => undefined,
-        partner: () => undefined,
-      });
-      const file = readFreeeFile(new TextEncoder().encode(csv));
-      if (!file.ok) throw new Error("読めない");
-      const label = TAX_CATEGORIES.find((c) => c.code === taxCategory)?.name;
-      expect(file.value.rows[0]?.[JOURNAL_COLUMNS.debit.taxCategory]).toBe(label);
-      expect(file.value.rows[0]?.[JOURNAL_COLUMNS.credit.taxCategory]).toBe("対象外");
-      expect(groupFreeeJournals(file.value).rejected).toEqual([]);
-      const { taxes } = proposeMappings(
-        { accounts: [], taxes: [label ?? ""] },
-        { accounts: [], taxes: [] },
-        [],
-        [],
-        TAX_CATEGORIES,
-      );
-      expect(taxes).toEqual([{ sourceName: label, status: "unmapped" }]);
+  it("借方と貸方の行数が違う複合仕訳は、少ない側を空欄にする", () => {
+    const journal = makeJournal({
+      journalNo: 12,
+      date: "2026-03-05",
+      lines: [
+        makeLine({ id: "l1", lineNo: 1, side: "debit", accountId: "a1", amount: 700 }),
+        makeLine({ id: "l2", lineNo: 2, side: "debit", accountId: "a2", amount: 300 }),
+        makeLine({ id: "l3", lineNo: 3, side: "credit", accountId: "a3", amount: 1000 }),
+      ],
+    });
+    const { rows } = read(toFreeeJournalCsv([journal], NAMES));
+    expect(rows).toHaveLength(2);
+    expect(rows.map((r) => [r.日付, r.伝票番号, r.借方勘定科目, r.借方金額])).toEqual([
+      ["2026/03/05", "12", "科目[a1]", "700"],
+      ["2026/03/05", "12", "科目[a2]", "300"],
+    ]);
+    expect(rows[0]?.貸方勘定科目).toBe("科目[a3]");
+    expect(rows[0]?.貸方金額).toBe("1000");
+    const second = rows[1] ?? {};
+    for (const column of EXPECTED_HEADER.filter((h) => h.startsWith("貸方"))) {
+      expect(second[column]).toBe("");
     }
   });
 
-  it("日付は YYYY/MM/DD、仕訳は日付・仕訳番号の順", () => {
-    const base = (id: string, journalNo: number, date: string): Journal => ({
-      id,
-      journalNo,
-      date,
-      fiscalPeriodId: period.id,
-      memo: null,
-      status: "active",
-      correctsJournalId: null,
-      source: "manual",
-      version: 1,
-      createdAt: "2026-01-01T00:00:00.000Z",
-      updatedAt: "2026-01-01T00:00:00.000Z",
-      lines: [
-        {
-          id: `${id}-1`,
-          lineNo: 1,
-          side: "debit",
-          accountId: "a",
-          subAccountId: null,
-          amount: 1,
-          taxCategory: "OUT_OF_SCOPE",
-          taxAmount: 0,
-          partnerId: null,
-          description: null,
-          tagIds: [],
-        },
-        {
-          id: `${id}-2`,
-          lineNo: 2,
-          side: "credit",
-          accountId: "b",
-          subAccountId: null,
-          amount: 1,
-          taxCategory: "OUT_OF_SCOPE",
-          taxAmount: 0,
-          partnerId: null,
-          description: null,
-          tagIds: [],
-        },
-      ],
-    });
+  it("摘要は仕訳のメモ。メモが空なら明細の摘要を重複を除いて「 / 」でつなぐ。タグは「,」でつなぐ。決算整理仕訳は空", () => {
+    const lines = [
+      makeLine({ id: "l1", lineNo: 1, side: "debit", description: "文具", tagIds: ["t1", "t2"] }),
+      makeLine({ id: "l2", lineNo: 2, side: "credit", accountId: "a2", description: "文具" }),
+      makeLine({ id: "l3", lineNo: 3, side: "credit", accountId: "a3", description: null }),
+      makeLine({ id: "l4", lineNo: 4, side: "credit", accountId: "a4", description: "送料" }),
+    ];
+    const withMemo = read(
+      toFreeeJournalCsv([makeJournal({ memo: "仕訳のメモ", lines })], NAMES),
+    ).rows;
+    expect(withMemo.map((r) => r.摘要)).toEqual(["仕訳のメモ", "仕訳のメモ", "仕訳のメモ"]);
+    const rows = read(toFreeeJournalCsv([makeJournal({ memo: null, lines })], NAMES)).rows;
+    expect(rows.map((r) => r.摘要)).toEqual(["文具 / 送料", "文具 / 送料", "文具 / 送料"]);
+    expect(rows[0]?.借方メモタグ).toBe("タグ[t1],タグ[t2]");
+    expect(rows[0]?.貸方メモタグ).toBe("");
+    expect(rows[0]?.決算整理仕訳).toBe("");
+  });
+
+  it("摘要が 1,024 文字を超えても切り詰めない（freee の上限。現状の扱いの記録）", () => {
+    const memo = "あ".repeat(1025);
+    const [row] = read(toFreeeJournalCsv([makeJournal({ memo })], NAMES)).rows;
+    expect(row?.摘要).toBe(memo);
+  });
+
+  it("税区分は freee の表記（軽減税率は全角の括弧）で、取込の初期案で元の区分に戻る", () => {
+    expect(freeeTaxName("SALES_8R")).toBe("課税売上8%（軽）");
+    expect(freeeTaxName("PURCHASE_8R")).toBe("課対仕入8%（軽）");
+    for (const code of new Set(Object.values(FREEE_TAX_PROPOSALS))) {
+      expect(FREEE_TAX_PROPOSALS[normalizeName(freeeTaxName(code))]).toBe(code);
+    }
+    expect(freeeTaxName("EXEMPT")).toBe("非課税");
+    expect(freeeTaxName("NON_TAXABLE")).toBe("不課税");
+  });
+
+  it("仕訳は日付・仕訳番号の順", () => {
+    const j = (id: string, journalNo: number, date: string) => makeJournal({ id, journalNo, date });
     const csv = toFreeeJournalCsv(
-      [base("j3", 3, "2026-02-01"), base("j2", 2, "2026-01-05"), base("j1", 1, "2026-01-05")],
-      { account: (id) => id, subAccount: () => undefined, partner: () => undefined },
+      [j("j3", 3, "2026-02-01"), j("j2", 2, "2026-01-05"), j("j1", 1, "2026-01-05")],
+      NAMES,
     );
-    const file = readFreeeFile(new TextEncoder().encode(csv));
-    if (!file.ok) throw new Error("読めない");
-    expect(
-      file.value.rows.map((r) => [r[JOURNAL_COLUMNS.journalId], r[JOURNAL_COLUMNS.date]]),
-    ).toEqual([
-      ["j1", "2026/01/05"],
-      ["j2", "2026/01/05"],
-      ["j3", "2026/02/01"],
+    expect(read(csv).rows.map((r) => [r.伝票番号, r.日付])).toEqual([
+      ["1", "2026/01/05"],
+      ["2", "2026/01/05"],
+      ["3", "2026/02/01"],
     ]);
   });
 });

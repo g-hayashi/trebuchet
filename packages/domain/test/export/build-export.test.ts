@@ -90,10 +90,11 @@ describe("buildExport", () => {
     expect(stateOf(voided.id)).toBe("取消");
     expect(rows.find((r) => r[0] === correction.id)?.[4]).toBe(original.id);
 
-    const freee = files.get("freee形式_仕訳帳.csv") ?? "";
-    expect(freee).toContain(kept.id);
-    expect(freee).toContain(correction.id);
-    expect(freee).not.toContain(voided.id);
+    // freee 形式は伝票番号（3 列目）に仕訳番号を置く
+    const freee = simpleRows(files.get("freee形式_仕訳帳.csv") ?? "").slice(1);
+    expect(new Set(freee.map((r) => r[2]))).toEqual(
+      new Set([String(kept.journalNo), String(correction.journalNo)]),
+    );
   });
 
   it("仕訳.csv の名前は科目・取引先のマスタから引く。値は符号化される", () => {
@@ -147,6 +148,7 @@ describe("buildExport", () => {
       account: (id: string) => t.masters.listAccounts().find((a) => a.id === id)?.name ?? id,
       subAccount: () => undefined,
       partner: () => undefined,
+      tag: () => undefined,
     };
     expect(t.files().get("freee形式_仕訳帳.csv")).toBe(toFreeeJournalCsv([j], names));
   });

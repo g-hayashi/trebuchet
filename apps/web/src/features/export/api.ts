@@ -15,7 +15,7 @@ export const EXPORT_FILES: readonly { name: string; description: string }[] = [
   },
   {
     name: "freee形式_仕訳帳.csv",
-    description: "有効な仕訳を freee の仕訳帳の列で。このアプリの freee 取込で読み戻せる",
+    description: "有効な仕訳を freee の振替伝票の取込の列で。仕訳番号が伝票番号になる",
   },
   { name: "固定資産台帳.csv", description: "資産と年度の償却額" },
   { name: "源泉徴収.csv", description: "年間の源泉徴収の入金（1 行 1 入金）" },

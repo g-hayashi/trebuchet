@@ -4,8 +4,8 @@ import { TAX_CATEGORIES } from "../seed/tax-categories.ts";
 import type { Journal, JournalLine, TaxCategoryCode } from "../types.ts";
 import type { FreeeNames } from "./freee.ts";
 
-/** 科目・補助科目・取引先・タグの ID → 名前（呼び出し側がマスタから引く。FreeeNames にタグを足したもの） */
-export type JournalNames = FreeeNames & { tag(id: string): string | undefined };
+/** 科目・補助科目・取引先・タグの ID → 名前（呼び出し側がマスタから引く。freee 形式と共通） */
+export type JournalNames = FreeeNames;
 
 /** 登録の経路の表示名 */
 export const JOURNAL_SOURCE_LABELS: Record<JournalSource, string> = {
