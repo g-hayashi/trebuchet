@@ -8,7 +8,7 @@
 | ユースケース | `packages/domain/src/usecases/export.ts`（`buildExport(deps, { year })` → ファイル名と本文の一覧） |
 | ZIP | `apps/server/src/lib/zip.ts`（`node:zlib` の `deflateRawSync`・`crc32`。依存は足さない） |
 | ルート | `apps/server/src/routes/export.ts`（`GET /api/entities/:entityId/export/:year`。ZIP を `attachment` で返す） |
-| 画面 | `apps/web/src/features/export/`（`api.ts`、`ExportPage.tsx`）、`apps/web/src/routes/e/$entityId/export.tsx`。事業体のナビ「決算・申告」に「書き出し」を足す |
+| 画面 | `apps/web/src/features/export/`（`api.ts`、`ExportPage.tsx`）、`apps/web/src/routes/e/$entityId/export.tsx`。事業体のナビ「決算・申告」に「Export」を足す（画面の名前は Export。注意書きの動詞は「書き出す」のまま） |
 | 帳票の印刷 | 帳票 5 画面（`routes/e/$entityId/reports/`）に `@media print` の CSS を足し、ブラウザの「PDF に保存」で PDF にする |
 | マニュアル | 記事 `export`（`features/manual/content.ts`）、撮影 `apps/web/e2e/manual.capture.ts` |
 

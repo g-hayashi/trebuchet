@@ -31,7 +31,7 @@ export function ExportPage({ entityId }: { entityId: string }) {
 
   return (
     <main className="grid gap-6">
-      <h1 className="text-xl font-semibold">書き出し</h1>
+      <h1 className="text-xl font-semibold">Export</h1>
       <ApiErrorMessage error={error} />
       <Card>
         <CardHeader>
@@ -81,7 +81,7 @@ export function ExportPage({ entityId }: { entityId: string }) {
 
       <section
         role="note"
-        aria-label="書き出しの注意"
+        aria-label="Export の注意"
         className="grid max-w-2xl gap-2 rounded-md border bg-muted/30 p-3 text-sm"
       >
         <p>

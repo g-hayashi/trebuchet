@@ -57,7 +57,7 @@ describe("書き出しの画面（016）", () => {
 
   it("平文・復元できない・証憑の原本を含まない注意書きと、バックアップと証憑の画面へのリンクを出す", async () => {
     renderExport();
-    const notes = await screen.findByRole("note", { name: "書き出しの注意" });
+    const notes = await screen.findByRole("note", { name: "Export の注意" });
     expect(notes).toHaveTextContent("書き出したファイルは暗号化されず、平文で保存されます");
     expect(notes).toHaveTextContent(
       "このファイルからは復元できません。控えはバックアップで取ってください",

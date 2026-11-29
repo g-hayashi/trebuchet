@@ -837,7 +837,7 @@ export const manualArticles: ManualArticle[] = [
       ],
       [
         "印刷する・PDFで保存する",
-        "「印刷」を押すとブラウザの印刷の画面が開きます。送り先に「PDFに保存」を選ぶと、表示中の帳票をPDFで保存できます。年度の帳簿をまとめて保存するときは「決算・申告」→「書き出し」を使います。",
+        "「印刷」を押すとブラウザの印刷の画面が開きます。送り先に「PDFに保存」を選ぶと、表示中の帳票をPDFで保存できます。年度の帳簿をまとめて保存するときは「決算・申告」→「Export」を使います。",
       ],
     ],
     cautions: [
@@ -1050,7 +1050,7 @@ export const manualArticles: ManualArticle[] = [
       "packages/domain/src/usecases/export.ts",
       "packages/domain/src/export",
     ],
-    start: "「決算・申告」→「書き出し」。",
+    start: "「決算・申告」→「Export」。",
     prerequisite: "書き出したい年度の会計期間を作っておきます。",
     steps: [
       [
@@ -1075,7 +1075,7 @@ export const manualArticles: ManualArticle[] = [
     faq: [
       [
         "書き出したZIPから帳簿を元に戻せるか",
-        "戻せません。書き出しは確認や受け渡しのための平文のCSVで、復元の手段ではありません。復元に備えるときはバックアップを使います。",
+        "戻せません。Exportは確認や受け渡しのための平文のCSVで、復元の手段ではありません。復元に備えるときはバックアップを使います。",
       ],
       [
         "証憑の原本も一緒に書き出したい",
@@ -1089,7 +1089,7 @@ export const manualArticles: ManualArticle[] = [
     related: ["reports", "backup", "receipts", "freee"],
     image: "export",
     caption:
-      "書き出し。①年度 ②ZIPのダウンロード ③ZIPに入るファイル。平文で保存される注意を確認します。",
+      "Export。①年度 ②ZIPのダウンロード ③ZIPに入るファイル。平文で保存される注意を確認します。",
   },
   {
     id: "masters",
@@ -1378,7 +1378,7 @@ export const manualArticles: ManualArticle[] = [
       "既定の保存先はMac内のため、Macを失うと一緒に失う可能性があります。別の安全な場所にも保管してください。",
       "復元は現在のデータに影響します。既存データの退避と、対象ファイル・保存先・証憑の有無を手順で確認してください。回復キーをコマンドの引数に書かないでください。",
       "定期バックアップは解錠中だけ動きます。設定しただけで取得済みとは判断せず、履歴を確認してください。",
-      "「決算・申告」→「書き出し」のZIPはバックアップの代わりになりません。平文のCSVで、復元には使えません。",
+      "「決算・申告」→「Export」のZIPはバックアップの代わりになりません。平文のCSVで、復元には使えません。",
     ],
     faq: [
       [
