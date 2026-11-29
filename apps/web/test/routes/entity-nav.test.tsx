@@ -184,10 +184,14 @@ describe("事業体の 2 段のメニュー（contracts/ui-shell.md §2）", () 
     expect(subNav()).toBeNull();
   });
 
-  it("決算・申告の 2 段目は決算書・固定資産台帳・開業費", async () => {
+  it("決算・申告の 2 段目は決算書・固定資産台帳・開業費・書き出し", async () => {
     const { router } = renderAt("/e/e1/blue-return/2025");
     const sub = await screen.findByRole("navigation", { name: "事業体のサブメニュー" });
-    expect(linkNames(sub)).toEqual(["決算書", "固定資産台帳", "開業費"]);
+    expect(linkNames(sub)).toEqual(["決算書", "固定資産台帳", "開業費", "書き出し"]);
+    expect(within(sub).getByRole("link", { name: "書き出し" })).toHaveAttribute(
+      "href",
+      "/e/e1/export",
+    );
     current(sub, "決算書");
     expect(within(sub).getByRole("link", { name: "開業費" })).toHaveAttribute(
       "href",
@@ -232,7 +236,9 @@ describe("事業体の 2 段のメニュー（contracts/ui-shell.md §2）", () 
     await userEvent.click(within(nav).getByRole("link", { name: "決算・申告" }));
     await waitFor(() => expect(router.state.location.pathname).toBe("/e/e1/blue-return"));
     const sub = await screen.findByRole("navigation", { name: "事業体のサブメニュー" });
-    await waitFor(() => expect(linkNames(sub)).toEqual(["決算書", "固定資産台帳", "開業費"]));
+    await waitFor(() =>
+      expect(linkNames(sub)).toEqual(["決算書", "固定資産台帳", "開業費", "書き出し"]),
+    );
   });
 });
 

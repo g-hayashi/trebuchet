@@ -21,6 +21,7 @@ import { Route as SettingsSecurityRouteImport } from './routes/settings/security
 import { Route as SettingsTaxParametersRouteImport } from './routes/settings/tax-parameters'
 import { Route as EEntityIdIndexRouteImport } from './routes/e/$entityId/index'
 import { Route as EEntityIdAccountsRouteImport } from './routes/e/$entityId/accounts'
+import { Route as EEntityIdExportRouteImport } from './routes/e/$entityId/export'
 import { Route as EEntityIdInvoiceSettingsRouteImport } from './routes/e/$entityId/invoice-settings'
 import { Route as EEntityIdPartnersRouteImport } from './routes/e/$entityId/partners'
 import { Route as EEntityIdSettingsRouteImport } from './routes/e/$entityId/settings'
@@ -120,6 +121,11 @@ const EEntityIdIndexRoute = EEntityIdIndexRouteImport.update({
 const EEntityIdAccountsRoute = EEntityIdAccountsRouteImport.update({
   id: '/accounts',
   path: '/accounts',
+  getParentRoute: () => EEntityIdRouteRoute,
+} as any)
+const EEntityIdExportRoute = EEntityIdExportRouteImport.update({
+  id: '/export',
+  path: '/export',
   getParentRoute: () => EEntityIdRouteRoute,
 } as any)
 const EEntityIdInvoiceSettingsRoute =
@@ -357,6 +363,7 @@ export interface FileRoutesByFullPath {
   '/settings/security': typeof SettingsSecurityRoute
   '/settings/tax-parameters': typeof SettingsTaxParametersRoute
   '/e/$entityId/accounts': typeof EEntityIdAccountsRoute
+  '/e/$entityId/export': typeof EEntityIdExportRoute
   '/e/$entityId/invoice-settings': typeof EEntityIdInvoiceSettingsRoute
   '/e/$entityId/partners': typeof EEntityIdPartnersRoute
   '/e/$entityId/settings': typeof EEntityIdSettingsRoute
@@ -410,6 +417,7 @@ export interface FileRoutesByTo {
   '/settings/security': typeof SettingsSecurityRoute
   '/settings/tax-parameters': typeof SettingsTaxParametersRoute
   '/e/$entityId/accounts': typeof EEntityIdAccountsRoute
+  '/e/$entityId/export': typeof EEntityIdExportRoute
   '/e/$entityId/invoice-settings': typeof EEntityIdInvoiceSettingsRoute
   '/e/$entityId/partners': typeof EEntityIdPartnersRoute
   '/e/$entityId/settings': typeof EEntityIdSettingsRoute
@@ -465,6 +473,7 @@ export interface FileRoutesById {
   '/settings/security': typeof SettingsSecurityRoute
   '/settings/tax-parameters': typeof SettingsTaxParametersRoute
   '/e/$entityId/accounts': typeof EEntityIdAccountsRoute
+  '/e/$entityId/export': typeof EEntityIdExportRoute
   '/e/$entityId/invoice-settings': typeof EEntityIdInvoiceSettingsRoute
   '/e/$entityId/partners': typeof EEntityIdPartnersRoute
   '/e/$entityId/settings': typeof EEntityIdSettingsRoute
@@ -521,6 +530,7 @@ export interface FileRouteTypes {
     | '/settings/security'
     | '/settings/tax-parameters'
     | '/e/$entityId/accounts'
+    | '/e/$entityId/export'
     | '/e/$entityId/invoice-settings'
     | '/e/$entityId/partners'
     | '/e/$entityId/settings'
@@ -574,6 +584,7 @@ export interface FileRouteTypes {
     | '/settings/security'
     | '/settings/tax-parameters'
     | '/e/$entityId/accounts'
+    | '/e/$entityId/export'
     | '/e/$entityId/invoice-settings'
     | '/e/$entityId/partners'
     | '/e/$entityId/settings'
@@ -628,6 +639,7 @@ export interface FileRouteTypes {
     | '/settings/security'
     | '/settings/tax-parameters'
     | '/e/$entityId/accounts'
+    | '/e/$entityId/export'
     | '/e/$entityId/invoice-settings'
     | '/e/$entityId/partners'
     | '/e/$entityId/settings'
@@ -763,6 +775,13 @@ declare module '@tanstack/react-router' {
       path: '/accounts'
       fullPath: '/e/$entityId/accounts'
       preLoaderRoute: typeof EEntityIdAccountsRouteImport
+      parentRoute: typeof EEntityIdRouteRoute
+    }
+    '/e/$entityId/export': {
+      id: '/e/$entityId/export'
+      path: '/export'
+      fullPath: '/e/$entityId/export'
+      preLoaderRoute: typeof EEntityIdExportRouteImport
       parentRoute: typeof EEntityIdRouteRoute
     }
     '/e/$entityId/invoice-settings': {
@@ -1070,6 +1089,7 @@ const SettingsRouteRouteWithChildren = SettingsRouteRoute._addFileChildren(
 
 interface EEntityIdRouteRouteChildren {
   EEntityIdAccountsRoute: typeof EEntityIdAccountsRoute
+  EEntityIdExportRoute: typeof EEntityIdExportRoute
   EEntityIdInvoiceSettingsRoute: typeof EEntityIdInvoiceSettingsRoute
   EEntityIdPartnersRoute: typeof EEntityIdPartnersRoute
   EEntityIdSettingsRoute: typeof EEntityIdSettingsRoute
@@ -1115,6 +1135,7 @@ interface EEntityIdRouteRouteChildren {
 
 const EEntityIdRouteRouteChildren: EEntityIdRouteRouteChildren = {
   EEntityIdAccountsRoute: EEntityIdAccountsRoute,
+  EEntityIdExportRoute: EEntityIdExportRoute,
   EEntityIdInvoiceSettingsRoute: EEntityIdInvoiceSettingsRoute,
   EEntityIdPartnersRoute: EEntityIdPartnersRoute,
   EEntityIdSettingsRoute: EEntityIdSettingsRoute,

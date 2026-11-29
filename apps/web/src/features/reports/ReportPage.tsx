@@ -2,7 +2,9 @@ import { Link } from "@tanstack/react-router";
 import type { Warning } from "@trebuchet/schema";
 import type { ReactNode } from "react";
 import { ApiErrorMessage } from "@/components/ui/form-error";
+import { PrintButton } from "./controls";
 import type { DateRange } from "./periods";
+import "./print.css";
 import { WarningsBanner } from "./WarningsBanner";
 
 const tabProps = {
@@ -61,13 +63,16 @@ export function ReportPage({
   children?: ReactNode;
 }) {
   return (
-    <main className="grid grid-cols-[minmax(0,1fr)] gap-4">
+    <main className="report-print grid grid-cols-[minmax(0,1fr)] gap-4">
       <ReportTabs entityId={entityId} range={range} />
       <div className="flex flex-wrap items-center justify-between gap-4">
         <h1 className="text-xl font-semibold">{title}</h1>
-        {actions}
+        <div className="no-print flex flex-wrap items-center gap-2">
+          {actions}
+          <PrintButton />
+        </div>
       </div>
-      {controls}
+      {controls && <div className="no-print">{controls}</div>}
       <ApiErrorMessage error={error} />
       <WarningsBanner warnings={warnings ?? []} />
       {children}

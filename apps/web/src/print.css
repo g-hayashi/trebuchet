@@ -17,7 +17,9 @@
     background: #fff;
   }
 
-  body :not(:has([data-print-root])):not([data-print-root]):not([data-print-root] *) {
+  /* 請求書の画面（[data-print-root] がある）だけ。ない画面（帳票・決算書）の印刷を空白にしない */
+  body:has([data-print-root])
+  :not(:has([data-print-root])):not([data-print-root]):not([data-print-root] *) {
     display: none;
   }
 
