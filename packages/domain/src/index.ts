@@ -17,6 +17,7 @@ export * from "./blue-return/tax-parameters.ts";
 export * from "./carry-forward.ts";
 export * from "./dates.ts";
 export * from "./demo/plan.ts";
+export * from "./export/freee.ts";
 export * from "./home/summary.ts";
 export * from "./import/csv.ts";
 export * from "./import/freee/closing.ts";
