@@ -351,6 +351,15 @@ test("合成帳簿で手順を操作し、マニュアル画像を再撮影す�
       ],
     ],
     [
+      "export",
+      "/export",
+      (scope) => [
+        scope.getByLabel("年度", { exact: true }),
+        scope.getByRole("link", { name: "ZIP をダウンロード", exact: true }),
+        scope.getByRole("table", { name: "ZIP に入るファイル", exact: true }),
+      ],
+    ],
+    [
       "masters",
       "/settings",
       (scope) => [

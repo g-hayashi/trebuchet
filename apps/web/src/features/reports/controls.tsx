@@ -279,6 +279,15 @@ export function JournalBookSortControls({
   );
 }
 
+/** 表示中の帳票の印刷（016）。ブラウザの印刷（「PDF に保存」も同じ）を開く。主な操作ではないので outline */
+export function PrintButton() {
+  return (
+    <Button variant="outline" onClick={() => window.print()}>
+      印刷
+    </Button>
+  );
+}
+
 /** 表示中と同じ条件の CSV のダウンロード（001/FR-032） */
 export function CsvLink({
   entityId,

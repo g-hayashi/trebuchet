@@ -14,7 +14,7 @@ import {
 import { type GeneralLedger, generalLedgerQuery } from "@/features/reports/api";
 import { CsvLink, PeriodPicker } from "@/features/reports/controls";
 import { JournalLink } from "@/features/reports/JournalLink";
-import { useReportRange } from "@/features/reports/periods";
+import { rangeLabel, useReportRange } from "@/features/reports/periods";
 import { ReportPage } from "@/features/reports/ReportPage";
 import {
   Amount,
@@ -82,6 +82,10 @@ function GeneralLedgerPage() {
       entityId={entityId}
       title="総勘定元帳"
       range={range}
+      printScope={
+        data &&
+        `${data.account.name}${data.subAccount ? `（${data.subAccount.name}）` : ""} ${rangeLabel(data)}`
+      }
       error={periodsError ?? accounts.error ?? subAccounts.error ?? report.error}
       warnings={data?.warnings}
       controls={

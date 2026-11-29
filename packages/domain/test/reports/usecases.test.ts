@@ -3,6 +3,7 @@ import { replaceOpeningBalances } from "../../src/usecases/masters.ts";
 import {
   getBalanceSheet,
   getGeneralLedger,
+  getGeneralLedgers,
   getJournalBook,
   getProfitAndLoss,
   getTrialBalance,
@@ -55,6 +56,25 @@ describe("帳票のユースケース（US4）", () => {
     if (!r.ok) return;
     expect(r.value.entries.map((e) => e.date)).toEqual(["2025-12-31", "2026-01-03"]);
     expect(r.value.totals).toEqual({ debit: 4_000, credit: 4_000 });
+  });
+
+  it("総勘定元帳を複数の科目でまとめて読む（016）: 科目ごとの getGeneralLedger と同じ。科目がなければ ACCOUNT_NOT_FOUND", () => {
+    f.create(f.sale(100_000, "2026-03-31"));
+    f.create(f.sale(50_000, "2026-05-10"));
+    const range = { from: "2026-04-01", to: "2026-12-31" };
+    const accountIds = ["普通預金", "売掛金", "売上高"].map((n) => f.accountId(n));
+    const many = getGeneralLedgers(deps, { ...range, accountIds });
+    expect(many.ok).toBe(true);
+    if (!many.ok) return;
+    const single = accountIds.map((accountId) => {
+      const r = getGeneralLedger(deps, { ...range, accountId });
+      if (!r.ok) throw new Error(r.error.message);
+      const { warnings: _warnings, ...ledger } = r.value;
+      return ledger;
+    });
+    expect(many.value).toEqual(single);
+    const missing = getGeneralLedgers(deps, { ...range, accountIds: ["nope"] });
+    expect(!missing.ok && missing.error.code).toBe("ACCOUNT_NOT_FOUND");
   });
 
   it("総勘定元帳: 科目がなければ ACCOUNT_NOT_FOUND、補助科目で絞れる", () => {

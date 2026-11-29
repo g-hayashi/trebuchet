@@ -55,6 +55,15 @@ describe("アプリ内マニュアル", () => {
     expect(screen.getByRole("button", { name: "マニュアル" })).toHaveFocus();
   });
 
+  it("書き出しの画面から、書き出しの記事（平文・復元できない注意）を開ける", async () => {
+    renderApp("/e/demo/export");
+    const panel = await openManual();
+    await userEvent.click(within(panel).getByRole("button", { name: /^この画面：.*書き出す/ }));
+    expect(within(panel).getByRole("heading", { name: "注意事項" })).toBeInTheDocument();
+    expect(within(panel).getByText(/暗号化されず、平文で保存されます/)).toBeInTheDocument();
+    expect(within(panel).getByRole("img")).toHaveAttribute("src", "/manual/export.png");
+  });
+
   it("施錠中でも操作説明を読み、帳簿のAPIを呼ばない", async () => {
     const { calls } = renderApp("/", true);
     await screen.findByRole("heading", { name: "帳簿は施錠されています" });

@@ -5,7 +5,7 @@ import { TableCell, TableRow } from "@/components/ui/table";
 import { type JournalBook, journalBookQuery } from "@/features/reports/api";
 import { CsvLink, JournalBookSortControls, PeriodPicker } from "@/features/reports/controls";
 import { JournalLink } from "@/features/reports/JournalLink";
-import { useReportRange } from "@/features/reports/periods";
+import { rangeLabel, useReportRange } from "@/features/reports/periods";
 import { ReportPage } from "@/features/reports/ReportPage";
 import {
   Amount,
@@ -92,6 +92,7 @@ function JournalBookPage() {
       entityId={entityId}
       title="仕訳帳"
       range={range}
+      printScope={range && rangeLabel(range)}
       error={periodsError ?? report.error}
       warnings={data?.warnings}
       controls={

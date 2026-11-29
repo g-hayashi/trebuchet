@@ -9,7 +9,7 @@ import {
   CsvLink,
   PreviousYearNotice,
 } from "@/features/reports/controls";
-import { useReportAsOf } from "@/features/reports/periods";
+import { asOfLabel, useReportAsOf } from "@/features/reports/periods";
 import { BalancedBadge, ReportPage } from "@/features/reports/ReportPage";
 import { type StatementLine, StatementTable } from "@/features/reports/StatementTable";
 import { AsOfSearch } from "@/features/reports/search";
@@ -111,6 +111,7 @@ function BalanceSheetPage() {
       entityId={entityId}
       title="貸借対照表"
       range={period && asOf ? { from: period.startDate, to: asOf } : undefined}
+      printScope={asOf && asOfLabel(asOf)}
       error={periodsError ?? report.error}
       warnings={data?.warnings}
       controls={

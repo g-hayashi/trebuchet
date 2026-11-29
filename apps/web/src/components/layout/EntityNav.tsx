@@ -73,6 +73,7 @@ const NAV: NavGroup[] = [
       { label: "決算書", to: "/e/$entityId/blue-return" },
       { label: "固定資産台帳", to: "/e/$entityId/fixed-assets" },
       { label: "開業費", to: "/e/$entityId/deferred-assets" },
+      { label: "Export", to: "/e/$entityId/export" },
     ],
   },
   {

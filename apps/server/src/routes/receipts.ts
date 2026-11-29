@@ -36,20 +36,11 @@ import {
   receiptReadingDeps,
 } from "../deps.ts";
 import { fail, failUnprocessable, respond, validationError } from "../errors.ts";
+import { attachmentDisposition } from "../lib/attachment.ts";
 import { isLocalHost, requestHost } from "../lib/origin.ts";
 import { readJsonField, readUpload, uploadLimitFor } from "../lib/upload.ts";
 import type { TenantEnv } from "../tenant.ts";
 import { validate } from "../validator.ts";
-
-/** RFC 5987 の `filename*` の値（`'()*` も符号化する） */
-const encodeRfc5987 = (name: string): string =>
-  encodeURIComponent(name).replace(
-    /['()*]/g,
-    (ch) => `%${ch.charCodeAt(0).toString(16).toUpperCase()}`,
-  );
-
-/** `filename=` の代わり（ASCII の範囲に収める。引用符・バックスラッシュ・制御文字は `_`） */
-const asciiFallback = (name: string): string => name.replace(/[^\x20-\x7e]|["\\]/g, "_");
 
 const queryIssue = (name: string, message: string) => validationError([{ path: [name], message }]);
 
@@ -261,10 +252,7 @@ export function receiptRoutes({ clock, receipts }: RouteOptions & { receipts: Re
           "Content-Type": mediaType,
           "Cache-Control": "no-store",
           "X-Content-Type-Options": "nosniff",
-          "Content-Disposition":
-            download === "1"
-              ? `attachment; filename="${asciiFallback(name)}"; filename*=UTF-8''${encodeRfc5987(name)}`
-              : "inline",
+          "Content-Disposition": download === "1" ? attachmentDisposition(name) : "inline",
         });
       })
   );
