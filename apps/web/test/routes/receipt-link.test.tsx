@@ -9,8 +9,8 @@ import { Route as JournalDetailRoute } from "@/routes/e/$entityId/journals/$jour
 import { Route as JournalsRoute } from "@/routes/e/$entityId/journals/index";
 import { Route as NewJournalRoute } from "@/routes/e/$entityId/journals/new";
 import { Route as ReceiptRoute } from "@/routes/e/$entityId/receipts/$receiptId";
-import { account, ENTITY, uuid } from "../fixtures";
 import { pickAccount } from "../account-combobox";
+import { account, ENTITY, uuid } from "../fixtures";
 import { type ApiCall, apiError, mockApi, ok } from "../mock-api";
 import { RECEIPT_ID, receiptDetail, receiptReading, receiptSummary } from "../receipts-fixtures";
 import { renderRoute } from "../render-route";

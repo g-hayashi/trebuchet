@@ -68,23 +68,19 @@ test("発行者の設定から、工数・請求書の発行・印刷用の画�
     await expect(row.getByRole("cell", { name: "時間単価 5,000 円", exact: true })).toBeVisible();
   });
 
-  await test.step("対象月の工数を入力する", async () => {
-    await openNav(page, "請求", "工数");
-    await expect(main.getByRole("heading", { name: "工数の入力", exact: true })).toBeVisible();
-
-    await main.getByLabel("対象月", { exact: true }).fill(TARGET_MONTH);
-    await main.getByLabel("取引先A の時間", { exact: true }).fill("40.5");
-    await main.getByRole("button", { name: "保存", exact: true }).click();
-    await expect(saved).toBeVisible();
-  });
-
-  await test.step("請求書の案を作り、発行日を決めて発行する", async () => {
-    await main.getByRole("link", { name: "請求書の案を作る", exact: true }).click();
+  await test.step("請求書の案を作り、未入力の工数をその場で入れて、発行日を決めて発行する", async () => {
+    await openNav(page, "請求", "請求の流れ");
+    await main.getByRole("link", { name: "請求書を作る", exact: true }).click();
     await expect(
       main.getByRole("heading", { name: "請求書を作る", exact: true, level: 1 }),
     ).toBeVisible();
-    await expect(main.getByLabel("対象月", { exact: true })).toHaveValue(TARGET_MONTH);
+    await main.getByLabel("対象月", { exact: true }).fill(TARGET_MONTH);
     await main.getByRole("button", { name: "内容を確認する", exact: true }).click();
+
+    // 工数が未入力なので案は作られず、取引先の下に時間の入力欄が出る
+    await expect(main.getByText(/取引先A.*工数が未入力/)).toBeVisible();
+    await main.getByLabel("取引先A の時間", { exact: true }).fill("40.5");
+    await main.getByRole("button", { name: "この時間で案を作る", exact: true }).click();
 
     const draft = main.getByRole("region", { name: "請求書の案（取引先A）", exact: true });
     await expect(draft).toBeVisible();

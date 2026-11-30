@@ -624,14 +624,15 @@ export const manualArticles: ManualArticle[] = [
       },
     ],
     summary: "請求条件と明細を確認し、発行後の仕訳と印刷内容を確認します。",
-    paths: ["/e/$entityId/invoices", "/e/$entityId/invoices/new"],
+    // 工数の入力の画面（work-hours）は「請求書を作る」に統合した。古いブックマークは請求書を作る画面へ移る
+    paths: ["/e/$entityId/invoices", "/e/$entityId/invoices/new", "/e/$entityId/work-hours"],
     sources: ["apps/web/src/features/invoicing", "packages/domain/src/usecases/invoicing.ts"],
     start: "「請求」→「請求の流れ」。",
     prerequisite: "取引先と請求の条件、請求者・振込先などの請求の設定を用意します。",
     steps: [
       [
         "「請求書を作る」で対象月を選ぶ",
-        "時間単価型は先に工数を保存します。月額定額型は月額を確認します。対象月を選び「内容を確認する」で取引先ごとの案を表示します。",
+        "対象月を選び「内容を確認する」で取引先ごとの案を表示します。月額定額型は月額を確認します。時間単価型で工数が未入力（または 0 時間）の取引先は案が作られず、その取引先の下に時間の入力欄が出ます。その月に働いた時間を0.5時間単位で入れて「この時間で案を作る」を押すと、その取引先の工数を保存し、同じ月で案を作り直します。入力した取引先以外の工数は変わりません。",
       ],
       [
         "案の明細と合計を確認する",
@@ -662,8 +663,16 @@ export const manualArticles: ManualArticle[] = [
         "取引先の請求の条件で「源泉徴収あり」を選んでいるか確認します。対象額が小さく税額が1円未満になるときは欄が出ません。発行日に該当する源泉徴収の税率が登録されていない場合は「源泉徴収の税率が設定されていない日付です」と表示され、発行できません。",
       ],
       ["印刷ボタンはどこか", "請求書の詳細にあります。別の印刷専用ページへ移る必要はありません。"],
+      [
+        "工数の入力画面がなくなった",
+        "工数は「請求書を作る」の画面で入れます。「内容を確認する」で工数が未入力と出た取引先の下に時間の入力欄があります。取引先が出ないときは、請求の条件が時間単価型か、使用停止でないかを確認してください。",
+      ],
+      [
+        "工数を変えたら発行済みの請求も変わるか",
+        "変わりません。発行済みの請求は請求書側で確認・取消します。工数の保存だけでは請求書の発行や仕訳登録は行われません。",
+      ],
     ],
-    related: ["payments", "work-hours", "invoice-settings", "masters"],
+    related: ["payments", "invoice-settings", "masters"],
     image: "invoices",
     caption: "請求書の案。①対象月 ②発行する。宛先・明細・日付・合計を確認して発行します。",
   },
@@ -727,43 +736,6 @@ export const manualArticles: ManualArticle[] = [
     related: ["invoices", "masters", "journal-detail"],
     image: "payments",
     caption: "請求書の詳細。①請求の状態 ②入金の操作。金額・残額を確認して操作します。",
-  },
-  {
-    id: "work-hours",
-    category: "請求・入金",
-    title: "工数を入力して請求に使う",
-    summary: "月ごとの取引先の時間を保存し、請求書作成につなげます。",
-    paths: ["/e/$entityId/work-hours"],
-    sources: [
-      "apps/web/src/features/invoicing/WorkHoursTable.tsx",
-      "apps/web/src/routes/e/$entityId/work-hours.tsx",
-    ],
-    start: "「請求」→「工数」。",
-    prerequisite: "取引先と、その請求の条件を設定します。",
-    steps: [
-      ["対象月を選ぶ", "「工数の入力」で入力する月を確認します。"],
-      [
-        "時間を入力して「保存」",
-        "時間単価型の取引先の実績を0.5時間単位で入力します。月額定額型は時間の入力対象ではありません。保存後の値を確認します。",
-      ],
-      [
-        "請求の流れから「請求書を作る」",
-        "対象月を選び、案の数量・単価・合計を照合して発行します。",
-      ],
-    ],
-    cautions: [
-      "工数の保存だけでは請求書の発行や仕訳登録は行われません。請求書を確認して発行する手順が必要です。",
-    ],
-    faq: [
-      ["取引先が工数に出ない", "取引先の請求条件と使用停止の状態を確認してください。"],
-      [
-        "時間を変えたら発行済みの請求も変わるか",
-        "発行済みの請求は請求書側で確認・修正します。工数の値だけを変更して修正完了としないでください。",
-      ],
-    ],
-    related: ["invoices", "masters"],
-    image: "work-hours",
-    caption: "工数の入力。①対象月 ②保存する操作。取引先ごとの実績時間を確認します。",
   },
   {
     id: "invoice-settings",

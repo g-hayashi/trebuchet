@@ -138,7 +138,7 @@ function PartnersPage() {
               {panel === "new" || panel === null ? "取引先の登録" : "取引先の編集"}
             </SheetTitle>
             <SheetDescription>
-              名前・敬称・メモ・請求の条件・使用停止をまとめて保存します。請求の条件がある取引先が工数の入力の対象になります。
+              名前・敬称・メモ・請求の条件・使用停止をまとめて保存します。時間単価型の請求の条件がある取引先は、請求書を作る画面で工数を入れられます。
             </SheetDescription>
           </SheetHeader>
           {panel !== null && (

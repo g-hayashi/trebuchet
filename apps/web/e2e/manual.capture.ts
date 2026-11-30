@@ -177,20 +177,14 @@ test("合成帳簿で手順を操作し、マニュアル画像を再撮影す�
   await partner.getByLabel("既定の品名", { exact: true }).fill("合成サービス");
   await partner.getByRole("button", { name: "保存", exact: true }).click();
   await expect(partner).toBeHidden();
-  await openNav(page, "請求", "工数");
-  await expect(main.getByRole("heading", { name: "工数の入力", exact: true })).toBeVisible();
-  await main.getByLabel("対象月", { exact: true }).fill("2026-10");
-  await main.getByLabel("合成取引先 の時間", { exact: true }).fill("4");
-  await main.getByRole("button", { name: "保存", exact: true }).click();
-  await capture(page, "work-hours", [
-    main.getByLabel("対象月", { exact: true }),
-    main.getByRole("button", { name: "保存", exact: true }),
-  ]);
   await openNav(page, "請求", "請求の流れ");
   await main.getByRole("link", { name: "請求書を作る", exact: true }).click();
   await expect(main.getByRole("heading", { name: "請求書を作る", exact: true })).toBeVisible();
   await main.getByLabel("対象月", { exact: true }).fill("2026-10");
   await main.getByRole("button", { name: "内容を確認する", exact: true }).click();
+  // 工数が未入力なので、案の代わりに時間の入力欄が出る。入れて案を作り直す
+  await main.getByLabel("合成取引先 の時間", { exact: true }).fill("4");
+  await main.getByRole("button", { name: "この時間で案を作る", exact: true }).click();
   const draft = main.getByRole("region", { name: "請求書の案（合成取引先）", exact: true });
   await expect(draft).toBeVisible();
   await capture(page, "invoices", [

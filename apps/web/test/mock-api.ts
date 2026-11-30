@@ -164,8 +164,7 @@ const DEFAULT_ENTITY_ROUTES: Record<string, Handler> = {
     ),
   "PUT /partners/:id/profile": ({ body }) =>
     ok({ partner: { id: "p-1", ...(body as { partner: object }).partner }, billingTerms: null }),
-  // 工数・請求書の一覧（US1）。仕訳の詳細は出所を読む（`:id` は 1 つのパスの区切り）
-  "GET /work-hours": () => ok({ entries: [] }),
+  // 請求書の一覧（US1）。仕訳の詳細は出所を読む（`:id` は 1 つのパスの区切り）
   "GET /invoices": () => ok({ invoices: [], outstandingByPartner: [] }),
   // 源泉徴収の一覧（013 US3）。該当なし
   "GET /withholding/:year": ({ path }) =>

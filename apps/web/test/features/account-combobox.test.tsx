@@ -90,4 +90,46 @@ describe("AccountCombobox", () => {
     await userEvent.type(screen.getByRole("combobox", { name: "科目" }), "存在しない");
     expect(screen.getByText("該当する科目がありません")).toBeInTheDocument();
   });
+
+  describe("入力を空にしたまま欄を離れたとき", () => {
+    /** 空（未選択）を受け付けない親（明細の確認の相手の科目と同じ）。値は元の科目のまま */
+    function RequiredHarness() {
+      const [value, setValue] = useState(cash.id);
+      return (
+        <>
+          <AccountCombobox
+            aria-label="科目"
+            accounts={ACCOUNTS}
+            value={value}
+            onChange={(id) => {
+              if (id !== "") setValue(id);
+            }}
+          />
+          <button type="button">次の欄</button>
+        </>
+      );
+    }
+
+    it("空を受け付けない親では、離れると選ばれている科目の表示に戻る", async () => {
+      render(<RequiredHarness />);
+      const input = screen.getByRole("combobox", { name: "科目" });
+      await userEvent.clear(input);
+      expect(input).toHaveValue("");
+      await userEvent.click(screen.getByRole("button", { name: "次の欄" }));
+      expect(input).toHaveValue("1010 現金");
+    });
+
+    it("空を受け付ける親では、空のまま（未選択）にする", async () => {
+      render(
+        <>
+          <Harness initial={cash.id} />
+          <button type="button">次の欄</button>
+        </>,
+      );
+      const input = screen.getByRole("combobox", { name: "科目" });
+      await userEvent.clear(input);
+      await userEvent.click(screen.getByRole("button", { name: "次の欄" }));
+      expect(input).toHaveValue("");
+    });
+  });
 });

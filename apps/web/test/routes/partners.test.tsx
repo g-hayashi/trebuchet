@@ -33,15 +33,13 @@ const HOURLY = {
   partnerActive: true,
 };
 
-let queryClient: ReturnType<typeof renderRoute>["queryClient"];
-
 function setup(terms: unknown[] = [], extra: Parameters<typeof mockApi>[0] = {}) {
   const calls = mockApi({
     [`GET ${BASE}/partners`]: () => ok({ partners: [PARTNER_A, PARTNER_B, PARTNER_C] }),
     [`GET ${BASE}/billing-terms`]: () => ok({ terms }),
     ...extra,
   });
-  ({ queryClient } = renderRoute(Route, { path: "/e/$entityId/partners", url: "/e/e1/partners" }));
+  renderRoute(Route, { path: "/e/$entityId/partners", url: "/e/e1/partners" });
   return calls;
 }
 
@@ -207,7 +205,7 @@ describe("取引先の画面（011 FR-049）", () => {
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
   });
 
-  it("請求の条件を設定して登録すると、取引先・条件・工数を読み直す", async () => {
+  it("請求の条件を設定して登録すると、取引先・条件を読み直す", async () => {
     const calls = setup([], {
       [`POST ${BASE}/partners/profile`]: () =>
         ok(
@@ -220,7 +218,6 @@ describe("取引先の画面（011 FR-049）", () => {
     });
     const user = userEvent.setup();
     await screen.findByRole("table");
-    queryClient.setQueryData(["entities", "e1", "work-hours", "2026-10"], []);
     await user.click(screen.getByRole("button", { name: "取引先を登録" }));
     const form = within(await screen.findByRole("dialog")).getByRole("form", {
       name: "取引先を登録",
@@ -243,10 +240,6 @@ describe("取引先の画面（011 FR-049）", () => {
       },
     });
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
-    // 請求の条件のある取引先が工数の対象になる（工数の問い合わせを無効にして読み直させる）
-    expect(
-      queryClient.getQueryState(["entities", "e1", "work-hours", "2026-10"])?.isInvalidated,
-    ).toBe(true);
     expect(calls.filter((c) => c.method === "GET" && c.path === `${BASE}/partners`).length).toBe(2);
     expect(
       calls.filter((c) => c.method === "GET" && c.path === `${BASE}/billing-terms`).length,

@@ -9,7 +9,7 @@
 | 永続化（設定・条件・工数・請求書・消し込み・定期仕訳・操作の記録） | `packages/db/src/invoicing-repository.ts`、`recurring-repository.ts` |
 | HTTP | `apps/server/src/routes/invoicing.ts`、`recurring.ts` |
 | server の部品 | `apps/server/src/lib/today.ts`（`todayOf`）、`recurring-scheduler.ts` |
-| 画面 | `apps/web/src/features/invoicing/`、`features/recurring/`、`apps/web/src/routes/e/$entityId/` の `invoice-settings.tsx`・`work-hours.tsx`・`invoices/`・`recurring/` |
+| 画面 | `apps/web/src/features/invoicing/`、`features/recurring/`、`apps/web/src/routes/e/$entityId/` の `invoice-settings.tsx`・`invoices/`・`recurring/`。工数は `invoices/new.tsx`（請求書を作る）の中で、工数が未入力の取引先の下に時間を入れて保存する（`PUT /work-hours/:month` は送った取引先だけを上書き）。`work-hours.tsx` は古いブックマーク用に `invoices/new` へ移すだけ |
 | E2E | `apps/web/e2e/invoicing.spec.ts`（対象月・発行日・入金日は固定の日付で、実行日に依存しない） |
 
 - **発行・入金・取消は 1 つの `InvoicingUnitOfWork` の中で書く**（ADR 0008）。複数回書くユースケースの一般の規則（`docs/development.md` の「ドメインとユースケース」）のとおり、`err` を返せば仕訳も請求の記録も巻き戻る。

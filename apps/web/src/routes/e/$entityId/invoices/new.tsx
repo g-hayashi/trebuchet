@@ -67,14 +67,6 @@ function NewInvoicesPage() {
         >
           請求書の一覧へ
         </Link>
-        <Link
-          to="/e/$entityId/work-hours"
-          params={{ entityId }}
-          search={{ month }}
-          className="text-sm text-muted-foreground underline-offset-4 hover:underline"
-        >
-          工数の入力へ
-        </Link>
       </div>
       <form
         noValidate
@@ -112,7 +104,12 @@ function NewInvoicesPage() {
       {made && made.month === month && partners.data && (
         <InvoiceDraftList
           entityId={entityId}
+          month={month}
           result={made.result}
+          onHoursSaved={() => {
+            create.reset();
+            create.mutate();
+          }}
           partnerNames={partnerNames}
           inactivePartnerIds={inactivePartnerIds}
           issuedInvoices={issuedInvoices}
