@@ -235,6 +235,8 @@ function ReceiptEntry({
   const query = useQuery({ ...receiptQuery(entityId, initial.id), initialData: initial });
   const receipt = query.data;
   const { usable } = useReceiptReading(receipt);
+  // 保存のボタンは仕訳との結びつきの下に置く（値を入れて結びつけてから保存・次へ進める）
+  const [actions, setActions] = useState<HTMLDivElement | null>(null);
   return (
     <section aria-label="追加した証憑の値" className="grid gap-4">
       <h2 className="text-lg font-semibold">値を入力</h2>
@@ -247,10 +249,12 @@ function ReceiptEntry({
             receipt={receipt}
             reading={usable}
             onNext={onNext}
+            actionsTarget={actions}
           />
           <ReceiptReadingNote entityId={entityId} receipt={receipt} />
           {/* 追加した時点で証憑は保存済みなので、一覧に戻らずここで結びつけられる */}
           <ReceiptLinkSection entityId={entityId} receipt={receipt} />
+          <div ref={setActions} />
         </div>
       </div>
     </section>

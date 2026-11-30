@@ -145,7 +145,7 @@ describe("証憑の追加と連続入力（T023）", () => {
       await userEvent.type(within(form).getByLabelText("取引年月日"), "2026-10-20");
       await userEvent.type(within(form).getByLabelText("金額"), "1000");
       await userEvent.type(within(form).getByLabelText("取引先"), `合成店${i}`);
-      await userEvent.click(within(form).getByRole("button", { name: "次の未入力の証憑へ" }));
+      await userEvent.click(screen.getByRole("button", { name: "次の未入力の証憑へ" }));
       await waitFor(() => expect(calls.filter((c) => c.method === "PATCH")).toHaveLength(i + 1));
       await waitFor(() => expect(form).not.toBeInTheDocument());
     }
@@ -165,6 +165,14 @@ describe("証憑の追加と連続入力（T023）", () => {
     const entry = await screen.findByRole("region", { name: "追加した証憑の値" });
     const link = await within(entry).findByRole("region", { name: "仕訳との結びつき" });
     expect(link).toHaveTextContent("仕訳に結びついていません。");
+    // 保存・次へのボタンは結びつけの下に 1 組だけ置く（結びつけてから保存できる）
+    for (const name of ["保存", "次の未入力の証憑へ"]) {
+      const buttons = within(entry).getAllByRole("button", { name });
+      expect(buttons).toHaveLength(1);
+      expect(
+        link.compareDocumentPosition(buttons[0] as Node) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+    }
     await userEvent.click(within(link).getByRole("button", { name: "仕訳に結びつける" }));
     expect(await screen.findByRole("dialog")).toBeInTheDocument();
   });
@@ -291,16 +299,17 @@ describe("証憑の追加と連続入力（T023）", () => {
     await addFiles(["one.jpg", "two.jpg"]);
     const form = await screen.findByRole("form", { name: "証憑の値" });
     await userEvent.type(within(form).getByLabelText("金額"), "1100");
-    await userEvent.click(within(form).getByRole("button", { name: "次の未入力の証憑へ" }));
-    expect(await within(form).findByRole("alert")).toHaveTextContent(
+    await userEvent.click(screen.getByRole("button", { name: "次の未入力の証憑へ" }));
+    const entry = screen.getByRole("region", { name: "追加した証憑の値" });
+    expect(await within(entry).findByRole("alert")).toHaveTextContent(
       "証憑のファイルを読み出せません",
     );
     expect(within(form).getByLabelText("金額")).toHaveValue("1100");
     fail = false;
-    await userEvent.click(within(form).getByRole("button", { name: "保存" }));
+    await userEvent.click(within(entry).getByRole("button", { name: "保存" }));
     await screen.findByText("保存しました。");
     await userEvent.type(within(form).getByLabelText("メモ"), "合成メモ");
-    await userEvent.click(within(form).getByRole("button", { name: "次の未入力の証憑へ" }));
+    await userEvent.click(screen.getByRole("button", { name: "次の未入力の証憑へ" }));
     await waitFor(() => expect(screen.getByLabelText("金額")).toHaveValue(""));
     expect(calls.filter((c) => c.method === "PATCH").at(-1)?.body).toEqual({
       version: 2,

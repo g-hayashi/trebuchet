@@ -5,6 +5,7 @@ import {
   type ReceiptUpdateInput,
 } from "@trebuchet/schema";
 import { type FormEvent, useEffect, useId, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { ReasonDialog } from "@/components/reason-dialog";
 import { Button } from "@/components/ui/button";
 import { ApiErrorMessage, FieldError } from "@/components/ui/form-error";
@@ -37,14 +38,21 @@ export function ReceiptFieldsForm({
   receipt,
   reading,
   onNext,
+  actionsTarget,
 }: {
   entityId: string;
   receipt: ReceiptDetail;
   /** 入力欄の初期値にする AI の候補（成功した読み取り。010 US4）。入力済みの欄は上書きしない */
   reading?: ReceiptReadingView | undefined;
   onNext?: (() => void) | undefined;
+  /**
+   * 保存のボタンとエラーを form の外に置くときの置き場所（追加の画面で、仕訳との結びつきの下に置く）。
+   * ボタンは `form` 属性で、この form を送る。`null` は置き場所の描画待ち
+   */
+  actionsTarget?: HTMLElement | null | undefined;
 }) {
   const id = useId();
+  const formId = `${id}-form`;
   const [values, setValues] = useState<Values>(() => valuesOf(receipt));
   // AI の候補を入れた欄（未保存）。直す・保存すると外れる
   const [suggested, setSuggested] = useState<ReadonlySet<keyof Values>>(new Set());
@@ -150,9 +158,47 @@ export function ReceiptFieldsForm({
 
   const needsReason = isApiError(mutation.error, "REASON_REQUIRED");
 
+  const actions = (
+    <div className="grid gap-4">
+      {!needsReason && <ApiErrorMessage error={mutation.error} />}
+      <div className="flex flex-wrap items-center gap-4">
+        <Button
+          type="submit"
+          form={formId}
+          variant={onNext ? "outline" : "default"}
+          disabled={mutation.isPending}
+        >
+          {mutation.isPending ? "保存中…" : "保存"}
+        </Button>
+        {onNext && (
+          <Button
+            type="submit"
+            form={formId}
+            name="action"
+            value="next"
+            variant="outline"
+            disabled={mutation.isPending}
+            className="h-auto whitespace-normal"
+          >
+            次の未入力の証憑へ
+          </Button>
+        )}
+        <SaveNotice
+          message={
+            message === "saved"
+              ? "保存しました。"
+              : message === "unchanged"
+                ? "変更がありません"
+                : ""
+          }
+        />
+      </div>
+    </div>
+  );
+
   return (
     <>
-      <form aria-label="証憑の値" noValidate onSubmit={submit} className="grid gap-4">
+      <form id={formId} aria-label="証憑の値" noValidate onSubmit={submit} className="grid gap-4">
         <p className="text-sm text-muted-foreground">
           未入力の値とメモを入力できます。入力済みの値（取引年月日・金額・取引先・区分）を変えるには理由が必要です。
         </p>
@@ -207,38 +253,9 @@ export function ReceiptFieldsForm({
             />
           </div>
         </div>
-        {!needsReason && <ApiErrorMessage error={mutation.error} />}
-        <div className="flex flex-wrap items-center gap-4">
-          <Button
-            type="submit"
-            variant={onNext ? "outline" : "default"}
-            disabled={mutation.isPending}
-          >
-            {mutation.isPending ? "保存中…" : "保存"}
-          </Button>
-          {onNext && (
-            <Button
-              type="submit"
-              name="action"
-              value="next"
-              variant="outline"
-              disabled={mutation.isPending}
-              className="h-auto whitespace-normal"
-            >
-              次の未入力の証憑へ
-            </Button>
-          )}
-          <SaveNotice
-            message={
-              message === "saved"
-                ? "保存しました。"
-                : message === "unchanged"
-                  ? "変更がありません"
-                  : ""
-            }
-          />
-        </div>
+        {actionsTarget === undefined && actions}
       </form>
+      {actionsTarget && createPortal(actions, actionsTarget)}
       {/* ダイアログの submit が親の form に伝わらないよう、form の外に置く */}
       <ReasonDialog
         open={correction !== undefined}
