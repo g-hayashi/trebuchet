@@ -2,14 +2,14 @@ import { expect, type Page, test } from "@playwright/test";
 import { enterVault } from "./helpers/auth.ts";
 import { createEntityViaUi, postJournalViaApi } from "./helpers/entity.ts";
 import { openNav } from "./helpers/nav.ts";
-import { mainOf, pickQuickAccount } from "./helpers/ui.ts";
+import { mainOf, pickAccountIn, pickQuickAccount } from "./helpers/ui.ts";
 
 type Line = { side?: "借方" | "貸方"; account: string; amount: string; description?: string };
 
 /** 仕訳の入力画面の n 行目（1 始まり）を埋める */
 async function fillLine(page: Page, n: number, line: Line) {
   const field = (name: string) => mainOf(page).getByLabel(`${n}行目の${name}`, { exact: true });
-  await field("勘定科目").selectOption({ label: line.account });
+  await pickAccountIn(mainOf(page), `${n}行目の勘定科目`, line.account);
   if (line.side) await field("貸借").selectOption({ label: line.side });
   await field("金額").fill(line.amount);
   // 利用者は金額を入れたあと Tab で次へ移る。この blur で、最後の行の差額補完が先に働く

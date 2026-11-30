@@ -10,6 +10,7 @@ import { Route as JournalsRoute } from "@/routes/e/$entityId/journals/index";
 import { Route as NewJournalRoute } from "@/routes/e/$entityId/journals/new";
 import { Route as ReceiptRoute } from "@/routes/e/$entityId/receipts/$receiptId";
 import { account, ENTITY, uuid } from "../fixtures";
+import { pickAccount } from "../account-combobox";
 import { type ApiCall, apiError, mockApi, ok } from "../mock-api";
 import { RECEIPT_ID, receiptDetail, receiptReading, receiptSummary } from "../receipts-fixtures";
 import { renderRoute } from "../render-route";
@@ -585,8 +586,8 @@ describe("証憑から仕訳を作る", () => {
     expect(screen.getByLabelText("メモ")).toHaveValue("合成の店");
     expect(screen.getByLabelText("1行目の取引先")).toHaveValue(partnerShop.id);
 
-    await u.selectOptions(screen.getByLabelText("1行目の勘定科目"), "消耗品費");
-    await u.selectOptions(screen.getByLabelText("2行目の勘定科目"), "普通預金");
+    await pickAccount(u, screen.getByLabelText("1行目の勘定科目"), "消耗品費");
+    await pickAccount(u, screen.getByLabelText("2行目の勘定科目"), "普通預金");
     await u.click(screen.getByRole("button", { name: "登録" }));
 
     await waitFor(() => expect(posts(calls, "journal")).toHaveLength(1));
@@ -619,8 +620,8 @@ describe("証憑から仕訳を作る", () => {
     renderNewFromReceipt();
     const u = userEvent.setup();
     await screen.findByLabelText("1行目の勘定科目");
-    await u.selectOptions(screen.getByLabelText("1行目の勘定科目"), "消耗品費");
-    await u.selectOptions(screen.getByLabelText("2行目の勘定科目"), "普通預金");
+    await pickAccount(u, screen.getByLabelText("1行目の勘定科目"), "消耗品費");
+    await pickAccount(u, screen.getByLabelText("2行目の勘定科目"), "普通預金");
     await u.click(screen.getByRole("button", { name: "登録" }));
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "この証憑はすでに仕訳に結びついています",

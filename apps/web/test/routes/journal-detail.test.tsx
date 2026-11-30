@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Route } from "@/routes/e/$entityId/journals/$journalId";
 import { Route as ListRoute } from "@/routes/e/$entityId/journals/index";
+import { accountLabel } from "../account-combobox";
 import { account, ENTITY, uuid } from "../fixtures";
 import { type ApiCall, type ApiReply, apiError, mockApi, ok } from "../mock-api";
 import { renderRoute } from "../render-route";
@@ -235,7 +236,7 @@ describe.each(["直接URL", "一覧のSheet"] as const)("仕訳の詳細（%s）
 
     await u.click(await screen.findByRole("button", { name: "訂正する" }));
     // 訂正元の仕訳で使っている使用停止の科目は選べる
-    expect(await screen.findByLabelText("1行目の勘定科目")).toHaveValue(receivable.id);
+    expect(await screen.findByLabelText("1行目の勘定科目")).toHaveValue(accountLabel(receivable));
     expect(screen.getByLabelText("日付")).toHaveValue("2026-10-31");
     const memo = screen.getByLabelText("メモ");
     await u.clear(memo);

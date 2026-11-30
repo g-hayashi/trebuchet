@@ -6,6 +6,7 @@ import type { Account } from "@/features/accounts/api";
 import { Route as NewJournalRoute } from "@/routes/e/$entityId/journals/new";
 import { Route as ReceiptRoute } from "@/routes/e/$entityId/receipts/$receiptId";
 import { Route as ReceiptsRoute } from "@/routes/e/$entityId/receipts/new";
+import { accountLabel, pickAccount } from "../account-combobox";
 import { advance, fakeClockUser, useFakeClock } from "../fake-timers";
 import { account, ENTITY, uuid } from "../fixtures";
 import { type ApiCall, apiError, mockApi, ok } from "../mock-api";
@@ -392,7 +393,7 @@ describe("証憑から仕訳を作るときの候補（readingId）", () => {
     });
     renderNew();
     const user = userEvent.setup();
-    expect(await screen.findByLabelText("1行目の勘定科目")).toHaveValue(supplies.id);
+    expect(await screen.findByLabelText("1行目の勘定科目")).toHaveValue(accountLabel(supplies));
     expect(screen.getByLabelText("1行目の税区分")).toHaveValue("PURCHASE_10");
     expect(screen.getByLabelText("2行目の勘定科目")).toHaveValue("");
     const note = screen.getByRole("note", { name: "AI の候補" });
@@ -400,7 +401,7 @@ describe("証憑から仕訳を作るときの候補（readingId）", () => {
     expect(note).toHaveTextContent("課税仕入 10%");
     expect(note).toHaveTextContent("文具の購入");
 
-    await user.selectOptions(screen.getByLabelText("2行目の勘定科目"), "普通預金");
+    await pickAccount(user, screen.getByLabelText("2行目の勘定科目"), "普通預金");
     await user.click(screen.getByRole("button", { name: "登録" }));
     await waitFor(() => expect(posts(calls, JOURNAL)).toHaveLength(1));
     const body = posts(calls, JOURNAL)[0]?.body as { readingId?: string; journal: unknown };
@@ -417,7 +418,7 @@ describe("証憑から仕訳を作るときの候補（readingId）", () => {
       ],
     });
     renderNew();
-    expect(await screen.findByLabelText("2行目の勘定科目")).toHaveValue(sales.id);
+    expect(await screen.findByLabelText("2行目の勘定科目")).toHaveValue(accountLabel(sales));
     expect(screen.getByLabelText("2行目の税区分")).toHaveValue("SALES_10");
     expect(screen.getByLabelText("1行目の勘定科目")).toHaveValue("");
   });
@@ -430,8 +431,8 @@ describe("証憑から仕訳を作るときの候補（readingId）", () => {
     const user = userEvent.setup();
     expect(await screen.findByLabelText("1行目の勘定科目")).toHaveValue("");
     expect(screen.queryByRole("note", { name: "AI の候補" })).not.toBeInTheDocument();
-    await user.selectOptions(screen.getByLabelText("1行目の勘定科目"), "消耗品費");
-    await user.selectOptions(screen.getByLabelText("2行目の勘定科目"), "普通預金");
+    await pickAccount(user, screen.getByLabelText("1行目の勘定科目"), "消耗品費");
+    await pickAccount(user, screen.getByLabelText("2行目の勘定科目"), "普通預金");
     await user.click(screen.getByRole("button", { name: "登録" }));
     await waitFor(() => expect(posts(calls, JOURNAL)).toHaveLength(1));
     expect(posts(calls, JOURNAL)[0]?.body).not.toHaveProperty("readingId");

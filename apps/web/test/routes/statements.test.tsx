@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Route as LayoutRoute } from "@/routes/e/$entityId/route";
 import { Route as StatementsRoute } from "@/routes/e/$entityId/statements/index";
+import { accountLabel, pickAccount } from "../account-combobox";
 import { account, ENTITY as BASE, uuid } from "../fixtures";
 import { type ApiCall, apiError, mockApi, ok } from "../mock-api";
 import { renderRoute } from "../render-route";
@@ -358,8 +359,8 @@ describe("承認（H:§4.4）", () => {
 
     await u.click(within(await rowOf(/口座間の移動/)).getByRole("button", { name: "詳細" }));
     const panel = await editor();
-    expect(within(panel).getByLabelText("1行目の勘定科目")).toHaveValue(CASH.id);
-    expect(within(panel).getByLabelText("2行目の勘定科目")).toHaveValue(BANK.id);
+    expect(within(panel).getByLabelText("1行目の勘定科目")).toHaveValue(accountLabel(CASH));
+    expect(within(panel).getByLabelText("2行目の勘定科目")).toHaveValue(accountLabel(BANK));
     expect(within(panel).getByLabelText("1行目の金額")).toHaveValue("5000");
     expect(within(panel).getByLabelText("日付")).toHaveValue("2026-05-10");
 
@@ -395,10 +396,10 @@ describe("承認（H:§4.4）", () => {
     // 出金 1,200 円: 貸方に明細の口座、借方に相手（科目は未選択）
     expect(within(panel).getByLabelText("1行目の貸借")).toHaveValue("debit");
     expect(within(panel).getByLabelText("1行目の勘定科目")).toHaveValue("");
-    expect(within(panel).getByLabelText("2行目の勘定科目")).toHaveValue(BANK.id);
+    expect(within(panel).getByLabelText("2行目の勘定科目")).toHaveValue(accountLabel(BANK));
     expect(within(panel).getByLabelText("2行目の金額")).toHaveValue("1200");
 
-    await u.selectOptions(within(panel).getByLabelText("1行目の勘定科目"), "消耗品費");
+    await pickAccount(u, within(panel).getByLabelText("1行目の勘定科目"), "消耗品費");
     await u.click(within(panel).getByRole("button", { name: "承認して登録" }));
     expect(await screen.findByText("承認しました（仕訳 No.8）。")).toBeInTheDocument();
     expect(calls(all, "POST", `/statements/${uuid(1)}/approve`)[0]?.body).toMatchObject({
@@ -422,7 +423,7 @@ describe("承認（H:§4.4）", () => {
 
     await u.click(within(await rowOf(/文房具/)).getByRole("button", { name: "詳細" }));
     const panel = await editor();
-    await u.selectOptions(within(panel).getByLabelText("1行目の勘定科目"), "消耗品費");
+    await pickAccount(u, within(panel).getByLabelText("1行目の勘定科目"), "消耗品費");
     // 両方を 1,100 円にすると貸借は合うが、明細の口座の行が 1,200 円と違う
     for (const n of [1, 2]) {
       await u.clear(within(panel).getByLabelText(`${n}行目の金額`));
@@ -441,7 +442,7 @@ describe("承認（H:§4.4）", () => {
     await u.type(within(panel).getByLabelText("2行目の金額"), "700");
     await u.click(within(panel).getByRole("button", { name: "行を追加" }));
     await u.selectOptions(within(panel).getByLabelText("3行目の貸借"), "貸方");
-    await u.selectOptions(within(panel).getByLabelText("3行目の勘定科目"), "普通預金");
+    await pickAccount(u, within(panel).getByLabelText("3行目の勘定科目"), "普通預金");
     await u.type(within(panel).getByLabelText("3行目の金額"), "500");
     await u.click(within(panel).getByRole("button", { name: "承認して登録" }));
 

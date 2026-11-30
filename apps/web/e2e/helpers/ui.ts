@@ -19,6 +19,14 @@ export async function pickQuickAccount(
   label: "借方科目" | "貸方科目",
   account: string,
 ): Promise<void> {
+  await pickAccountIn(scope, label, account);
+}
+
+/**
+ * 科目の検索の欄（combobox。かんたん入力、詳細の「1行目の勘定科目」、明細の確認の「… の相手の科目」）に
+ * 科目名を入れ、候補（「1030 売掛金」）から選ぶ。`label` は欄の名前の全体（`exact: true`）
+ */
+export async function pickAccountIn(scope: Locator, label: string, account: string): Promise<void> {
   await scope.getByRole("combobox", { name: label, exact: true }).fill(account);
   await scope.getByRole("option", { name: new RegExp(`^\\d+ ${account}$`) }).click();
 }

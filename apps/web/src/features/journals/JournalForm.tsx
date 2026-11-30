@@ -23,6 +23,7 @@ import { z } from "zod";
 import { Button } from "@/components/ui/button";
 import { ApiErrorMessage, FieldError } from "@/components/ui/form-error";
 import { Input, NativeSelect } from "@/components/ui/input";
+import { AccountCombobox } from "@/features/accounts/AccountCombobox";
 import { type Account, subAccountsQuery } from "@/features/accounts/api";
 import type { TaxCategory, TaxSetting } from "@/features/entities/api";
 import type { Partner, Tag } from "@/features/masters/api";
@@ -619,9 +620,10 @@ function JournalLineRow({
     ...subAccountsQuery(entityId, accountId),
     enabled: accountId !== "",
   });
-  const groups = useMemo(
-    () => groupAccountsBySection(accounts.filter((a) => a.isActive || keep.has(a.id))),
-    [accounts, keep],
+  // 科目の検索の候補は、科目の区分の並び（資産・負債・…）のまま
+  const ordered = useMemo(
+    () => groupAccountsBySection(accounts).flatMap((g) => g.accounts),
+    [accounts],
   );
   // 補助科目の選択肢は後から読み込まれるので、読み込んだら選択中の値を選択肢に反映する
   useEffect(() => {
@@ -652,25 +654,22 @@ function JournalLineRow({
         </NativeSelect>
       </LineCell>
       <LineCell label="勘定科目" index={index} htmlFor={id("account")} className="md:col-span-3">
-        <NativeSelect
+        <AccountCombobox
           id={id("account")}
+          placeholder="コード・名前で検索"
+          accounts={ordered}
+          keep={keep}
+          value={accountId}
           aria-invalid={invalid(lineErrors?.accountId)}
           {...described("account")}
-          {...form.register(`lines.${index}.accountId`, {
-            onChange: () => form.setValue(`lines.${index}.subAccountId`, undefined),
-          })}
-        >
-          <option value="">選択してください</option>
-          {groups.map((g) => (
-            <optgroup key={g.section} label={g.label}>
-              {g.accounts.map((a) => (
-                <option key={a.id} value={a.id}>
-                  {a.name}
-                </option>
-              ))}
-            </optgroup>
-          ))}
-        </NativeSelect>
+          onChange={(next) => {
+            form.setValue(`lines.${index}.accountId`, next, {
+              shouldDirty: true,
+              shouldValidate: form.formState.isSubmitted,
+            });
+            form.setValue(`lines.${index}.subAccountId`, undefined);
+          }}
+        />
         <FieldError
           id={`${id("account")}-error`}
           message={messageOf(lineErrors?.accountId, "勘定科目を選択してください")}
