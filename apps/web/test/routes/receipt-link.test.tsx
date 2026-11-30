@@ -11,7 +11,7 @@ import { Route as NewJournalRoute } from "@/routes/e/$entityId/journals/new";
 import { Route as ReceiptRoute } from "@/routes/e/$entityId/receipts/$receiptId";
 import { account, ENTITY, uuid } from "../fixtures";
 import { type ApiCall, apiError, mockApi, ok } from "../mock-api";
-import { RECEIPT_ID, receiptDetail, receiptSummary } from "../receipts-fixtures";
+import { RECEIPT_ID, receiptDetail, receiptReading, receiptSummary } from "../receipts-fixtures";
 import { renderRoute } from "../render-route";
 
 // T023: 仕訳との結びつき（link・unlink・証憑から仕訳を作る）と、仕訳の一覧・詳細の証憑（H: §3・§4・§8）
@@ -169,7 +169,9 @@ describe("証憑の仕訳との結びつき（結びつける）", () => {
     await u.click(await within(dialog).findByRole("button", { name: "仕訳 No.8 に結びつける" }));
     await waitFor(() => expect(posts(calls, "link")).toHaveLength(1));
     expect(posts(calls, "link")[0]?.body).toEqual({ journalId: uuid(9008) });
-    const search = calls.find((c) => c.method === "GET" && c.path === `${ENTITY}/journals`);
+    const search = calls.find(
+      (c) => c.method === "GET" && c.path === `${ENTITY}/journals` && c.query.q !== undefined,
+    );
     expect(search?.query).toEqual({ q: "文具" });
   });
 
@@ -285,7 +287,7 @@ describe("証憑の仕訳との結びつき（付け替え・解除）", () => {
   });
 });
 
-// ---- 証憑から仕訳を作る ----
+// ---- 候補の行（摘要・取引先・科目）、おすすめ、検索 ----
 
 const asset = { category: "asset", normalSide: "debit", reportSection: "BS_ASSET" } as const;
 const bank = account(1020, "普通預金", asset);
@@ -301,6 +303,205 @@ const partnerShop = {
   memo: null,
   isActive: true,
 };
+
+const AI_ON = {
+  localEnabled: true,
+  localAvailable: true,
+  externalEnabled: true,
+  externalBaseUrl: null,
+  externalModel: null,
+  receiptImagesEnabled: true,
+  apiKeySet: true,
+};
+const jline = (
+  n: number,
+  side: "debit" | "credit",
+  accountId: string,
+  amount: number,
+  over: { partnerId?: string | null; description?: string | null } = {},
+) => ({
+  id: uuid(n),
+  lineNo: n,
+  side,
+  accountId,
+  subAccountId: null,
+  amount,
+  taxCategory: "OUT_OF_SCOPE",
+  taxAmount: 0,
+  partnerId: null,
+  description: null,
+  tagIds: [],
+  ...over,
+});
+const windowJournal = (
+  journalNo: number,
+  date: string,
+  memo: string | null,
+  lines: ReturnType<typeof jline>[],
+) => ({
+  ...ref(journalNo, date),
+  memo,
+  version: 1,
+  correctsJournalId: null,
+  lines,
+  receiptCount: 0,
+});
+const WINDOW_JOURNALS = [
+  windowJournal(3, "2026-10-20", "文具の購入", [
+    jline(1, "debit", supplies.id, 1100, { partnerId: partnerShop.id }),
+    jline(2, "credit", bank.id, 1100),
+  ]),
+  windowJournal(5, "2026-10-22", null, [
+    jline(3, "debit", bank.id, 2000, { description: "家賃の入金" }),
+    jline(4, "credit", bank.id, 2000),
+  ]),
+];
+const withReading = {
+  readings: [
+    receiptReading({
+      candidates: {
+        transactionDate: null,
+        amount: null,
+        partnerName: null,
+        accountCode: "6010",
+        taxCategory: null,
+      },
+    }),
+  ],
+};
+const supportApi = (journals: unknown = { journals: WINDOW_JOURNALS, nextCursor: null }) => ({
+  [`GET ${ENTITY}/journals`]: () => ok(journals),
+  [`GET ${ENTITY}/accounts`]: () => ok({ accounts: [supplies, bank] }),
+  [`GET ${ENTITY}/partners`]: () => ok({ partners: [partnerShop] }),
+  "GET /api/settings/ai": () => ok(AI_ON),
+});
+async function openDialog() {
+  const u = userEvent.setup();
+  await u.click(await screen.findByRole("button", { name: "仕訳に結びつける" }));
+  return { u, dialog: await screen.findByRole("dialog", { name: "仕訳に結びつける" }) };
+}
+
+describe("結びつけ先の候補の行と提案", () => {
+  it("候補と同じ日付の範囲の仕訳を読み、摘要・取引先・科目と、一致の根拠を行に出す", async () => {
+    const calls = linkApi(withReading, { extra: supportApi() });
+    renderReceipt();
+    const { dialog } = await openDialog();
+    const items = await within(dialog).findAllByRole("listitem");
+    await waitFor(() => expect(items[0]).toHaveTextContent("文具の購入"));
+    expect(items[0]).toHaveTextContent("合成の店");
+    expect(items[0]).toHaveTextContent("消耗品費");
+    expect(items[0]).toHaveTextContent("普通預金");
+    for (const label of ["おすすめ", "金額が一致", "取引先が一致", "科目が一致"])
+      expect(items[0]).toHaveTextContent(label);
+    expect(items[1]).toHaveTextContent("家賃の入金");
+    expect(items[1]).not.toHaveTextContent("おすすめ");
+    expect(items[1]).not.toHaveTextContent("取引先が一致");
+    const window = calls.find(
+      (c) => c.method === "GET" && c.path === `${ENTITY}/journals` && c.query.dateFrom,
+    );
+    // 取引年月日 2026-10-20 の前後 14 日
+    expect(window?.query).toMatchObject({
+      dateFrom: "2026-10-06",
+      dateTo: "2026-11-03",
+      limit: "200",
+    });
+  });
+
+  it("根拠で並べ直し、おすすめを先頭に出す。確定は結びつけるを押したときだけ", async () => {
+    const calls = linkApi(withReading, {
+      extra: {
+        ...supportApi(),
+        [`GET ${RECEIPT}/journal-candidates`]: () =>
+          ok({
+            candidates: [candidate(5, "2026-10-22", 1100, 2), candidate(3, "2026-10-20", 1100, 0)],
+          }),
+      },
+    });
+    renderReceipt();
+    const { u, dialog } = await openDialog();
+    await waitFor(async () => {
+      const items = await within(dialog).findAllByRole("listitem");
+      expect(items[0]).toHaveTextContent("仕訳 No.3");
+      expect(items[0]).toHaveTextContent("おすすめ");
+    });
+    expect(posts(calls, "link")).toHaveLength(0);
+    await u.click(within(dialog).getByRole("button", { name: "仕訳 No.3 に結びつける" }));
+    await waitFor(() => expect(posts(calls, "link")).toHaveLength(1));
+  });
+
+  it("上位 5 件だけを出し、ほかの候補を開ける", async () => {
+    const many = [1, 2, 3, 4, 5, 6, 7].map((n) => candidate(n, "2026-10-20", 500 + n, n));
+    linkApi(
+      {},
+      { extra: { [`GET ${RECEIPT}/journal-candidates`]: () => ok({ candidates: many }) } },
+    );
+    renderReceipt();
+    const { u, dialog } = await openDialog();
+    expect(await within(dialog).findAllByRole("listitem")).toHaveLength(5);
+    await u.click(within(dialog).getByRole("button", { name: "ほかの候補を表示（2 件）" }));
+    expect(within(dialog).getAllByRole("listitem")).toHaveLength(7);
+    expect(
+      within(dialog).queryByRole("button", { name: /ほかの候補を表示/ }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("仕訳の一覧が取れなくても、今までの表示で候補を出して結びつけられる", async () => {
+    const calls = linkApi(
+      {},
+      { extra: { [`GET ${ENTITY}/journals`]: () => ({ status: 500, body: { message: "失敗" } }) } },
+    );
+    renderReceipt();
+    const { u, dialog } = await openDialog();
+    const items = await within(dialog).findAllByRole("listitem");
+    expect(items[0]).toHaveTextContent("仕訳 No.3");
+    expect(items[0]).toHaveTextContent("1,100");
+    await u.click(within(dialog).getByRole("button", { name: "仕訳 No.3 に結びつける" }));
+    await waitFor(() => expect(posts(calls, "link")).toHaveLength(1));
+  });
+
+  it("キーワード検索は候補の上にあり、検索すると結果が候補の代わりに出て、候補に戻せる", async () => {
+    linkApi(
+      {},
+      {
+        extra: {
+          ...supportApi(),
+          [`GET ${ENTITY}/journals`]: (call) =>
+            ok({
+              journals:
+                call.query.q === undefined
+                  ? WINDOW_JOURNALS
+                  : [
+                      windowJournal(8, "2026-09-01", "ノート", [
+                        jline(5, "debit", supplies.id, 3300),
+                      ]),
+                    ],
+              nextCursor: null,
+            }),
+        },
+      },
+    );
+    renderReceipt();
+    const { u, dialog } = await openDialog();
+    const form = within(dialog).getByRole("search", { name: "仕訳を探す" });
+    const candidates = await within(dialog).findByRole("region", { name: "候補の仕訳" });
+    expect(
+      form.compareDocumentPosition(candidates) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+
+    await u.type(within(dialog).getByLabelText("キーワード"), "ノート");
+    await u.click(within(dialog).getByRole("button", { name: "検索" }));
+    const results = await within(dialog).findByRole("region", { name: "検索結果" });
+    expect(within(results).getByRole("listitem")).toHaveTextContent("ノート");
+    expect(within(results).getByRole("listitem")).toHaveTextContent("消耗品費");
+    expect(within(dialog).queryByRole("region", { name: "候補の仕訳" })).not.toBeInTheDocument();
+
+    await u.click(within(dialog).getByRole("button", { name: "候補に戻る" }));
+    expect(await within(dialog).findByRole("region", { name: "候補の仕訳" })).toBeInTheDocument();
+    expect(within(dialog).queryByRole("region", { name: "検索結果" })).not.toBeInTheDocument();
+  });
+});
+
+// ---- 証憑から仕訳を作る ----
 
 type JournalBody = {
   date: string;

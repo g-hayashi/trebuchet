@@ -116,6 +116,18 @@ export function ReceiptUpload({ entityId }: { entityId: string }) {
                 JPEG・PNG・HEIC・PDF（1件 {RECEIPT_MAX_MB} MB
                 まで）。スマホでは写真の撮影も選べます。
               </p>
+              {/* タッチ端末（pointer: coarse）だけに出す。UA 判定はしない */}
+              <div className="mt-2 hidden min-w-0 gap-1 pointer-coarse:grid">
+                <Label htmlFor={`${id}-camera`}>カメラで撮る</Label>
+                <Input
+                  id={`${id}-camera`}
+                  type="file"
+                  accept="image/*"
+                  capture="environment"
+                  disabled={pending}
+                  onChange={(event) => setFiles(Array.from(event.currentTarget.files ?? []))}
+                />
+              </div>
               <p className="break-all text-sm" aria-live="polite">
                 {files.length
                   ? `${files.length}件: ${files.map((file) => file.name).join("、")}`

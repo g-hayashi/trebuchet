@@ -1,6 +1,6 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { ReceiptDetail } from "@trebuchet/schema";
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useMemo, useState } from "react";
 import { Loading } from "@/components/loading";
 import { Button } from "@/components/ui/button";
 import {
@@ -13,13 +13,27 @@ import {
 } from "@/components/ui/dialog";
 import { ApiErrorMessage, FieldError } from "@/components/ui/form-error";
 import { Input } from "@/components/ui/input";
-import { journalSearchQuery } from "@/features/journals/api";
+import { accountsQuery } from "@/features/accounts/api";
+import { journalSearchQuery, journalWindowQuery } from "@/features/journals/api";
+import { partnersQuery } from "@/features/masters/api";
 import { isApiError } from "@/lib/api";
-import { formatYen } from "@/lib/format";
+import { addDays } from "@/lib/dates";
 import { invalidateLedger } from "@/lib/queries";
 import { journalCandidatesQuery, postReceiptLink } from "./api";
+import { LinkJournalRow } from "./LinkJournalRow";
+import {
+  CANDIDATE_VISIBLE_COUNT,
+  CANDIDATE_WINDOW_DAYS,
+  describeJournal,
+  rankCandidates,
+  receiptBaseDate,
+} from "./link-suggestion";
+import { useReceiptReading } from "./reading";
 
 type Pick = { journalId: string; reason?: string };
+
+const debitTotal = (journal: { lines: readonly { side: string; amount: number }[] }) =>
+  journal.lines.filter((l) => l.side === "debit").reduce((sum, l) => sum + l.amount, 0);
 
 /**
  * 証憑を仕訳に結びつけるダイアログ（010/FR-011・013）。取引年月日の前後の候補（010/R6）と、
@@ -44,6 +58,7 @@ export function LinkJournalDialog({
   const candidates = useQuery({ ...journalCandidatesQuery(entityId, receipt.id), enabled: open });
   const [keyword, setKeyword] = useState("");
   const [searched, setSearched] = useState<string>();
+  const [expanded, setExpanded] = useState(false);
   const found = useInfiniteQuery({
     ...journalSearchQuery(entityId, { includeVoided: false, q: searched }),
     enabled: open && searched !== undefined,
@@ -69,6 +84,7 @@ export function LinkJournalDialog({
     setReason("");
     setKeyword("");
     setSearched(undefined);
+    setExpanded(false);
     link.reset();
     onClose();
   };
@@ -90,6 +106,48 @@ export function LinkJournalDialog({
     setSearched(q === "" ? undefined : q);
   };
 
+  const backToCandidates = () => {
+    setKeyword("");
+    setSearched(undefined);
+  };
+
+  // 候補の行に添える摘要・取引先・科目。読み込み中・取れないときは添えず、候補だけの表示にする
+  const base = receiptBaseDate(receipt);
+  const nearby = useQuery({
+    ...journalWindowQuery(
+      entityId,
+      addDays(base, -CANDIDATE_WINDOW_DAYS),
+      addDays(base, CANDIDATE_WINDOW_DAYS),
+    ),
+    enabled: open,
+  });
+  const accounts = useQuery({ ...accountsQuery(entityId), enabled: open });
+  const partners = useQuery({ ...partnersQuery(entityId), enabled: open });
+  const { usable } = useReceiptReading(receipt);
+  const accountsById = useMemo(
+    () => new Map((accounts.data ?? []).map((a) => [a.id, { code: a.code, name: a.name }])),
+    [accounts.data],
+  );
+  const partnersById = useMemo(
+    () => new Map((partners.data ?? []).map((p) => [p.id, p.name])),
+    [partners.data],
+  );
+  const descriptions = useMemo(
+    () =>
+      new Map(
+        (nearby.data ?? []).map((j) => [j.id, describeJournal(j, accountsById, partnersById)]),
+      ),
+    [nearby.data, accountsById, partnersById],
+  );
+  const describe = (journalId: string) => descriptions.get(journalId);
+  const ranked = rankCandidates(
+    candidates.data ?? [],
+    { partnerName: receipt.partnerName, accountCode: usable?.candidates.accountCode ?? null },
+    (c) => describe(c.journal.id),
+  );
+  const shown = expanded ? ranked : ranked.slice(0, CANDIDATE_VISIBLE_COUNT);
+  const hiddenCount = ranked.length - shown.length;
+
   const items = found.data?.pages.flatMap((p) => p.journals);
 
   return (
@@ -109,37 +167,8 @@ export function LinkJournalDialog({
           </DialogDescription>
         </DialogHeader>
 
-        <section aria-label="候補の仕訳" className="grid gap-2">
-          <h3 className="text-sm font-medium">候補（取引年月日の前後）</h3>
-          <ApiErrorMessage error={candidates.error} />
-          {candidates.isPending && <Loading />}
-          {candidates.data?.length === 0 && (
-            <p className="text-sm text-muted-foreground">候補の仕訳がありません。</p>
-          )}
-          <ul className="grid gap-2">
-            {candidates.data?.map((c) => (
-              <li key={c.journal.id} className="flex flex-wrap items-center justify-between gap-2">
-                <span className="text-sm">
-                  仕訳 No.{c.journal.journalNo}（
-                  <span className="tabular-nums">{c.journal.date}</span>） 借方合計{" "}
-                  <span className="tabular-nums">{formatYen(c.total)}</span>
-                  {c.amountMatches && <strong className="ml-2 font-medium">金額が一致</strong>}
-                </span>
-                <Button
-                  variant="outline"
-                  disabled={link.isPending}
-                  aria-label={`仕訳 No.${c.journal.journalNo} に結びつける`}
-                  onClick={() => choose(c.journal.id)}
-                >
-                  結びつける
-                </Button>
-              </li>
-            ))}
-          </ul>
-        </section>
-
         {/* biome-ignore lint/a11y/noRedundantRoles: search 要素の暗黙のロールに未対応の支援技術・ブラウザがあるため明示する */}
-        <search role="search" aria-label="仕訳を探す" className="grid gap-2">
+        <search role="search" aria-label="仕訳を探す">
           <form noValidate onSubmit={search} className="flex flex-wrap items-end gap-2">
             <div className="grid gap-1">
               <label htmlFor="link-journal-q" className="text-sm font-medium">
@@ -156,33 +185,70 @@ export function LinkJournalDialog({
               検索
             </Button>
           </form>
-          <ApiErrorMessage error={found.error} />
-          {items?.length === 0 && (
-            <p className="text-sm text-muted-foreground">条件に合う仕訳がありません。</p>
-          )}
-          <ul className="grid gap-2">
-            {items?.map((j) => (
-              <li key={j.id} className="flex flex-wrap items-center justify-between gap-2">
-                <span className="text-sm">
-                  仕訳 No.{j.journalNo}（<span className="tabular-nums">{j.date}</span>） 借方合計{" "}
-                  <span className="tabular-nums">
-                    {formatYen(
-                      j.lines.filter((l) => l.side === "debit").reduce((s, l) => s + l.amount, 0),
-                    )}
-                  </span>
-                </span>
-                <Button
-                  variant="outline"
-                  disabled={link.isPending}
-                  aria-label={`仕訳 No.${j.journalNo} に結びつける`}
-                  onClick={() => choose(j.id)}
-                >
-                  結びつける
-                </Button>
-              </li>
-            ))}
-          </ul>
         </search>
+
+        {searched !== undefined ? (
+          <section aria-label="検索結果" className="grid gap-2">
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="text-sm font-medium">検索結果</h3>
+              <Button variant="ghost" size="sm" onClick={backToCandidates}>
+                候補に戻る
+              </Button>
+            </div>
+            <ApiErrorMessage error={found.error} />
+            {found.isPending && <Loading />}
+            {items?.length === 0 && (
+              <p className="text-sm text-muted-foreground">条件に合う仕訳がありません。</p>
+            )}
+            <ul className="grid gap-2">
+              {items?.map((j) => (
+                <LinkJournalRow
+                  key={j.id}
+                  journalNo={j.journalNo}
+                  date={j.date}
+                  total={debitTotal(j)}
+                  description={describeJournal(j, accountsById, partnersById)}
+                  disabled={link.isPending}
+                  onChoose={() => choose(j.id)}
+                />
+              ))}
+            </ul>
+          </section>
+        ) : (
+          <section aria-label="候補の仕訳" className="grid gap-2">
+            <h3 className="text-sm font-medium">候補（取引年月日の前後）</h3>
+            <ApiErrorMessage error={candidates.error} />
+            {candidates.isPending && <Loading />}
+            {candidates.data?.length === 0 && (
+              <p className="text-sm text-muted-foreground">候補の仕訳がありません。</p>
+            )}
+            <ul className="grid gap-2">
+              {shown.map(({ item: c, reasons, recommended }) => (
+                <LinkJournalRow
+                  key={c.journal.id}
+                  journalNo={c.journal.journalNo}
+                  date={c.journal.date}
+                  total={c.total}
+                  description={describe(c.journal.id)}
+                  reasons={reasons}
+                  recommended={recommended}
+                  disabled={link.isPending}
+                  onChoose={() => choose(c.journal.id)}
+                />
+              ))}
+            </ul>
+            {hiddenCount > 0 && (
+              <Button
+                variant="outline"
+                size="sm"
+                className="justify-self-center"
+                onClick={() => setExpanded(true)}
+              >
+                ほかの候補を表示（{hiddenCount} 件）
+              </Button>
+            )}
+          </section>
+        )}
 
         {needReason ? (
           <form noValidate onSubmit={confirmReason} className="grid gap-2">

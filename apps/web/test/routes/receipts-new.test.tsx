@@ -62,6 +62,32 @@ describe("証憑の追加と連続入力（T023）", () => {
       "/e/e2/receipts/new",
     ]);
   });
+  it("「カメラで撮る」はタッチ端末だけに出す撮影の入口で、撮った写真を同じ処理で追加する", async () => {
+    const calls = mockApi({ [`POST ${LIST}`]: () => ok({ receipt: receiptDetail() }, 201) });
+    renderNew();
+    const form = await screen.findByRole("form", { name: "証憑を追加" });
+    const camera = within(form).getByLabelText("カメラで撮る") as HTMLInputElement;
+    expect(camera).toHaveAttribute("type", "file");
+    expect(camera).toHaveAttribute("accept", "image/*");
+    expect(camera).toHaveAttribute("capture", "environment");
+    // UA 判定はせず、CSS（pointer: coarse）で出し分ける。既定は隠す
+    const wrapper = camera.closest("[class*='pointer-coarse:']");
+    expect(wrapper).not.toBeNull();
+    expect(wrapper?.className).toContain("hidden");
+    expect(within(form).getByLabelText("ファイルを選ぶ")).not.toHaveAttribute("capture");
+
+    await userEvent.upload(camera, jpeg("shot.jpg"));
+    expect(within(form).getByText(/1件: shot\.jpg/)).toBeInTheDocument();
+    await userEvent.click(within(form).getByRole("radio", { name: "紙を撮影（原本は保存）" }));
+    await userEvent.click(within(form).getByRole("button", { name: "追加する" }));
+    await screen.findByText("追加しました。");
+    const posts = calls.filter((c) => c.method === "POST");
+    expect(posts).toHaveLength(1);
+    expect(JSON.parse(String(formFields(posts[0]?.form)?.options))).toEqual({
+      category: "paper_scan",
+    });
+  });
+
   it("必須項目を検証し、サイズ超過だけを送らず他のファイルは追加する", async () => {
     const calls = mockApi({ [`POST ${LIST}`]: () => ok({ receipt: receiptDetail() }, 201) });
     renderNew();

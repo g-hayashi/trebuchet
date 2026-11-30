@@ -86,6 +86,21 @@ export const journalSearchQuery = (entityId: string, search: JournalSearch) =>
     getNextPageParam: (last) => last.nextCursor ?? undefined,
   });
 
+/** 期間の仕訳（取消済みを除く、1 ページ 200 件まで）。証憑の結びつけ先の候補に、摘要・取引先・科目を添える */
+export const journalWindowQuery = (entityId: string, dateFrom: string, dateTo: string) =>
+  queryOptions({
+    queryKey: [...journalKeys.all(entityId), "window", dateFrom, dateTo] as const,
+    queryFn: async () =>
+      (
+        await unwrap(
+          await journalApi.$get({
+            param: { entityId },
+            query: { dateFrom, dateTo, limit: "200" },
+          }),
+        )
+      ).journals,
+  });
+
 /** 期間の仕訳の件数（一覧の `summary.count`）。会計期間のカードが使う。取消済みは数えない */
 export const journalCountQuery = (entityId: string, dateFrom: string, dateTo: string) =>
   queryOptions({
