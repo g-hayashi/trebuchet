@@ -460,6 +460,79 @@ describe("結びつけ先の候補の行と提案", () => {
     await waitFor(() => expect(posts(calls, "link")).toHaveLength(1));
   });
 
+  it("証憑がすでに結びついた仕訳は候補に出さない。全部そうなら検索で探せると示す", async () => {
+    const [first, second] = WINDOW_JOURNALS;
+    linkApi(
+      {},
+      {
+        extra: supportApi({
+          journals: [{ ...first, receiptCount: 1 }, second],
+          nextCursor: null,
+        }),
+      },
+    );
+    const view = renderReceipt();
+    const { dialog } = await openDialog();
+    await waitFor(() => {
+      const items = within(dialog).getAllByRole("listitem");
+      expect(items).toHaveLength(1);
+      expect(items[0]).toHaveTextContent("仕訳 No.5");
+    });
+    view.unmount();
+
+    linkApi(
+      {},
+      {
+        extra: supportApi({
+          journals: WINDOW_JOURNALS.map((j) => ({ ...j, receiptCount: 2 })),
+          nextCursor: null,
+        }),
+      },
+    );
+    renderReceipt();
+    const next = await openDialog();
+    expect(
+      await within(next.dialog).findByText(
+        "候補の仕訳がありません。証憑が結びついた仕訳は、キーワードで探せます。",
+      ),
+    ).toBeInTheDocument();
+    expect(within(next.dialog).queryAllByRole("listitem")).toHaveLength(0);
+  });
+
+  it("検索結果では証憑が結びついた仕訳も出し、「証憑あり」と示す", async () => {
+    linkApi(
+      {},
+      {
+        extra: {
+          ...supportApi(),
+          [`GET ${ENTITY}/journals`]: (call) =>
+            ok({
+              journals:
+                call.query.q === undefined
+                  ? WINDOW_JOURNALS
+                  : [
+                      {
+                        ...windowJournal(8, "2026-09-01", "ノート", [
+                          jline(5, "debit", supplies.id, 3300),
+                        ]),
+                        receiptCount: 1,
+                      },
+                    ],
+              nextCursor: null,
+            }),
+        },
+      },
+    );
+    renderReceipt();
+    const { u, dialog } = await openDialog();
+    await u.type(within(dialog).getByLabelText("キーワード"), "ノート");
+    await u.click(within(dialog).getByRole("button", { name: "検索" }));
+    const results = await within(dialog).findByRole("region", { name: "検索結果" });
+    const item = await within(results).findByRole("listitem");
+    expect(item).toHaveTextContent("仕訳 No.8");
+    expect(item).toHaveTextContent("証憑あり");
+  });
+
   it("キーワード検索は候補の上にあり、検索すると結果が候補の代わりに出て、候補に戻せる", async () => {
     linkApi(
       {},

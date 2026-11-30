@@ -15,6 +15,7 @@ export function LinkJournalRow({
   description,
   reasons = [],
   recommended = false,
+  hasReceipts = false,
   disabled,
   onChoose,
 }: {
@@ -24,6 +25,8 @@ export function LinkJournalRow({
   description: JournalDescription | undefined;
   reasons?: LinkReason[];
   recommended?: boolean;
+  /** 証憑がすでに結びついた仕訳（検索結果だけに出る。候補からは外す） */
+  hasReceipts?: boolean;
   disabled: boolean;
   onChoose: () => void;
 }) {
@@ -49,6 +52,7 @@ export function LinkJournalRow({
               {REASON_LABEL[reason]}
             </strong>
           ))}
+          {hasReceipts && <span className="text-xs text-muted-foreground">証憑あり</span>}
           <span className="ml-auto tabular-nums">
             借方合計 <span className="font-medium">{formatYen(total)}</span>
           </span>

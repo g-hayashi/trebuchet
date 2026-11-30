@@ -140,8 +140,15 @@ export function LinkJournalDialog({
     [nearby.data, accountsById, partnersById],
   );
   const describe = (journalId: string) => descriptions.get(journalId);
+  // 証憑がすでに結びついた仕訳は候補に出さない（1 つの仕訳に複数の証憑を結びつけるときは検索で探す）。
+  // 仕訳の一覧が取れないときは判定できないので、全部の候補を出す
+  const withReceipts = useMemo(
+    () => new Set((nearby.data ?? []).filter((j) => j.receiptCount > 0).map((j) => j.id)),
+    [nearby.data],
+  );
+  const unlinked = (candidates.data ?? []).filter((c) => !withReceipts.has(c.journal.id));
   const ranked = rankCandidates(
-    candidates.data ?? [],
+    unlinked,
     { partnerName: receipt.partnerName, accountCode: usable?.candidates.accountCode ?? null },
     (c) => describe(c.journal.id),
   );
@@ -208,6 +215,7 @@ export function LinkJournalDialog({
                   date={j.date}
                   total={debitTotal(j)}
                   description={describeJournal(j, accountsById, partnersById)}
+                  hasReceipts={j.receiptCount > 0}
                   disabled={link.isPending}
                   onChoose={() => choose(j.id)}
                 />
@@ -222,6 +230,13 @@ export function LinkJournalDialog({
             {candidates.data?.length === 0 && (
               <p className="text-sm text-muted-foreground">候補の仕訳がありません。</p>
             )}
+            {candidates.data !== undefined &&
+              candidates.data.length > 0 &&
+              unlinked.length === 0 && (
+                <p className="text-sm text-muted-foreground">
+                  候補の仕訳がありません。証憑が結びついた仕訳は、キーワードで探せます。
+                </p>
+              )}
             <ul className="grid gap-2">
               {shown.map(({ item: c, reasons, recommended }) => (
                 <LinkJournalRow
