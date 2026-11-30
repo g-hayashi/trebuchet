@@ -155,6 +155,20 @@ describe("証憑の追加と連続入力（T023）", () => {
     );
   });
 
+  it("追加した証憑の値の入力から、一覧に戻らず仕訳に結びつけられる", async () => {
+    mockApi({
+      [`POST ${LIST}`]: () => ok({ receipt: receiptDetail(EMPTY) }, 201),
+      [`GET ${DETAIL}`]: () => ok({ receipt: receiptDetail(EMPTY) }),
+    });
+    renderNew();
+    await addFiles(["one.jpg"]);
+    const entry = await screen.findByRole("region", { name: "追加した証憑の値" });
+    const link = await within(entry).findByRole("region", { name: "仕訳との結びつき" });
+    expect(link).toHaveTextContent("仕訳に結びついていません。");
+    await userEvent.click(within(link).getByRole("button", { name: "仕訳に結びつける" }));
+    expect(await screen.findByRole("dialog")).toBeInTheDocument();
+  });
+
   it.each([
     ["LOCKED", 423, "Mac の帳簿が施錠されています"],
     ["RECEIPT_FORMAT_UNSUPPORTED", 422, "JPEG・PNG・HEIC・PDF"],

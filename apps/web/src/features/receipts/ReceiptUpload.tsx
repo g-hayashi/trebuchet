@@ -14,6 +14,7 @@ import { postReceipt, receiptKeys, receiptQuery } from "./api";
 import { RECEIPT_MAX_MB, warningText } from "./labels";
 import { ReceiptFieldsForm } from "./ReceiptFieldsForm";
 import { CategoryFieldset, duplicateOf } from "./ReceiptFormParts";
+import { ReceiptLinkSection } from "./ReceiptLinkSection";
 import { ReceiptReadingNote } from "./ReceiptReadingNote";
 import { ReceiptViewer } from "./ReceiptViewer";
 import { useAutoReceiptReading, useReceiptReading } from "./reading";
@@ -248,6 +249,8 @@ function ReceiptEntry({
             onNext={onNext}
           />
           <ReceiptReadingNote entityId={entityId} receipt={receipt} />
+          {/* 追加した時点で証憑は保存済みなので、一覧に戻らずここで結びつけられる */}
+          <ReceiptLinkSection entityId={entityId} receipt={receipt} />
         </div>
       </div>
     </section>
