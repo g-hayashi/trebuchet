@@ -106,6 +106,7 @@ export function ReceiptReadingNote({
               {latest !== undefined && (
                 <ReadingResult
                   reading={latest}
+                  linked={receipt.linkState === "linked"}
                   accountName={
                     accounts.data?.find((a) => a.code === latest.candidates.accountCode)?.name
                   }
@@ -122,12 +123,18 @@ export function ReceiptReadingNote({
   );
 }
 
+/**
+ * 科目・税区分の候補は「この証憑から仕訳を作る」の初期値にだけ使う（証憑の値には保存しない）。
+ * 仕訳に結びついていれば使い道がないので、薄く示して仕訳の科目が優先と添える
+ */
 function ReadingResult({
   reading,
+  linked,
   accountName,
   taxName,
 }: {
   reading: ReceiptReadingView;
+  linked: boolean;
   accountName: string | undefined;
   taxName: string | undefined;
 }) {
@@ -148,12 +155,19 @@ function ReadingResult({
         <Item label="取引年月日">{c.transactionDate}</Item>
         <Item label="金額">{c.amount === null ? null : formatYen(c.amount)}</Item>
         <Item label="取引先">{c.partnerName}</Item>
-        <Item label="科目">
+        <Item label="科目" muted={linked}>
           {c.accountCode === null ? null : `${c.accountCode} ${accountName ?? ""}`.trim()}
         </Item>
-        <Item label="税区分">{c.taxCategory === null ? null : (taxName ?? c.taxCategory)}</Item>
+        <Item label="税区分" muted={linked}>
+          {c.taxCategory === null ? null : (taxName ?? c.taxCategory)}
+        </Item>
         <Item label="確信度">{reading.confidence === null ? null : `${reading.confidence}`}</Item>
       </dl>
+      {linked && (
+        <p className="text-muted-foreground">
+          仕訳に結びついているため、科目・税区分の候補は使いません（仕訳の科目が優先です）。
+        </p>
+      )}
       {reading.reason !== null && reading.reason !== "" && (
         <p>
           <span className="text-muted-foreground">説明: </span>
@@ -165,9 +179,19 @@ function ReadingResult({
   );
 }
 
-const Item = ({ label, children }: { label: string; children: ReactNode }) => (
+const Item = ({
+  label,
+  muted = false,
+  children,
+}: {
+  label: string;
+  muted?: boolean | undefined;
+  children: ReactNode;
+}) => (
   <>
     <dt className="text-muted-foreground">{label}</dt>
-    <dd className="break-all">{children === null || children === undefined ? NONE : children}</dd>
+    <dd className={muted ? "break-all text-muted-foreground" : "break-all"}>
+      {children === null || children === undefined ? NONE : children}
+    </dd>
   </>
 );

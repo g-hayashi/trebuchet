@@ -213,6 +213,34 @@ describe("読み取りと候補", () => {
     expect(within(form).getByLabelText("取引先")).toHaveValue("");
   });
 
+  it("仕訳に結びついていれば、科目・税区分の候補は使わないと示す（仕訳の科目が優先）", async () => {
+    readingApi(
+      {
+        linkState: "linked",
+        journal: { id: uuid(9), journalNo: 12, date: "2026-10-21", status: "active" },
+      },
+      receiptReading({ id: uuid(1), candidates: CANDIDATES }),
+    );
+    renderDetail();
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "AI で読み取る" }));
+    const note = await screen.findByRole("region", { name: "AI の読み取り" });
+    await within(note).findByText(
+      "仕訳に結びついているため、科目・税区分の候補は使いません（仕訳の科目が優先です）。",
+    );
+    expect(note).toHaveTextContent("消耗品費");
+  });
+
+  it("結びついていなければ、科目・税区分の候補をそのまま示す", async () => {
+    readingApi(EMPTY, receiptReading({ id: uuid(1), candidates: CANDIDATES }));
+    renderDetail();
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "AI で読み取る" }));
+    const note = await screen.findByRole("region", { name: "AI の読み取り" });
+    await within(note).findByText("AI の候補です。確かめてから保存してください。");
+    expect(note).not.toHaveTextContent("候補は使いません");
+  });
+
   it("追加のときに読んだ記録（現在のファイルより後）があれば、開いたときに候補を使う。古いファイルの記録は使わない", async () => {
     mockApi({
       ...aiOn,
