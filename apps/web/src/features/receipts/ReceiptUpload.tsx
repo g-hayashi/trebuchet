@@ -12,6 +12,7 @@ import { describeError } from "@/lib/api-errors";
 import { getStored, setStored, storageKeys } from "@/lib/local-storage";
 import { postReceipt, receiptKeys, receiptQuery } from "./api";
 import { RECEIPT_MAX_MB, warningText } from "./labels";
+import type { ReceiptValues } from "./link-suggestion";
 import { ReceiptFieldsForm } from "./ReceiptFieldsForm";
 import { CategoryFieldset, duplicateOf } from "./ReceiptFormParts";
 import { ReceiptLinkSection } from "./ReceiptLinkSection";
@@ -237,6 +238,8 @@ function ReceiptEntry({
   const { usable } = useReceiptReading(receipt);
   // 保存のボタンは仕訳との結びつきの下に置く（値を入れて結びつけてから保存・次へ進める）
   const [actions, setActions] = useState<HTMLDivElement | null>(null);
+  // 入力欄にいま入っている値（仕訳の候補を探す基準）
+  const [values, setValues] = useState<ReceiptValues>();
   return (
     <section aria-label="追加した証憑の値" className="grid gap-4">
       <h2 className="text-lg font-semibold">値を入力</h2>
@@ -249,11 +252,12 @@ function ReceiptEntry({
             receipt={receipt}
             reading={usable}
             onNext={onNext}
+            onValuesChange={setValues}
             actionsTarget={actions}
           />
           <ReceiptReadingNote entityId={entityId} receipt={receipt} />
           {/* 追加した時点で証憑は保存済みなので、一覧に戻らずここで結びつけられる */}
-          <ReceiptLinkSection entityId={entityId} receipt={receipt} />
+          <ReceiptLinkSection entityId={entityId} receipt={receipt} target={values} />
           <div ref={setActions} />
         </div>
       </div>

@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import type { ReceiptDetail } from "@trebuchet/schema";
-import type { ReactNode } from "react";
+import { type ReactNode, useState } from "react";
 import { Loading } from "@/components/loading";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ApiErrorMessage } from "@/components/ui/form-error";
@@ -13,6 +13,7 @@ import {
   MEDIA_TYPE_LABELS,
   warningText,
 } from "@/features/receipts/labels";
+import type { ReceiptValues } from "@/features/receipts/link-suggestion";
 import { ReceiptDeleteSection } from "@/features/receipts/ReceiptDeleteSection";
 import { ReceiptFieldsForm } from "@/features/receipts/ReceiptFieldsForm";
 import { ReceiptHistory } from "@/features/receipts/ReceiptHistory";
@@ -49,6 +50,8 @@ function ReceiptDetailPage() {
 
 function ReceiptBody({ entityId, receipt }: { entityId: string; receipt: ReceiptDetail }) {
   const { usable } = useReceiptReading(receipt);
+  // 入力欄にいま入っている値（仕訳の候補を探す基準）
+  const [values, setValues] = useState<ReceiptValues>();
   return (
     <>
       {receipt.deleted && (
@@ -82,12 +85,17 @@ function ReceiptBody({ entityId, receipt }: { entityId: string; receipt: Receipt
               {receipt.deleted ? (
                 <ValueSummary receipt={receipt} />
               ) : (
-                <ReceiptFieldsForm entityId={entityId} receipt={receipt} reading={usable} />
+                <ReceiptFieldsForm
+                  entityId={entityId}
+                  receipt={receipt}
+                  reading={usable}
+                  onValuesChange={setValues}
+                />
               )}
             </CardContent>
           </Card>
           <ReceiptReadingNote entityId={entityId} receipt={receipt} />
-          <ReceiptLinkSection entityId={entityId} receipt={receipt} />
+          <ReceiptLinkSection entityId={entityId} receipt={receipt} target={values} />
         </div>
       </div>
       <div className="grid gap-4">

@@ -16,6 +16,7 @@ import { isApiError } from "@/lib/api";
 import { formatYen, parseWholeYen } from "@/lib/format";
 import { RECEIPT_MEMO_MAX } from "@/lib/limits";
 import { patchReceipt } from "./api";
+import type { ReceiptValues } from "./link-suggestion";
 import { useReceiptWrite } from "./use-receipt-write";
 
 type Values = { transactionDate: string; amount: string; partnerName: string; memo: string };
@@ -38,6 +39,7 @@ export function ReceiptFieldsForm({
   receipt,
   reading,
   onNext,
+  onValuesChange,
   actionsTarget,
 }: {
   entityId: string;
@@ -45,6 +47,11 @@ export function ReceiptFieldsForm({
   /** 入力欄の初期値にする AI の候補（成功した読み取り。010 US4）。入力済みの欄は上書きしない */
   reading?: ReceiptReadingView | undefined;
   onNext?: (() => void) | undefined;
+  /**
+   * 入力欄の値が変わったときの通知（保存前を含む。仕訳の候補を探す基準に使う）。
+   * 空欄は null、金額は解釈できたときだけ数値
+   */
+  onValuesChange?: ((values: ReceiptValues) => void) | undefined;
   /**
    * 保存のボタンとエラーを form の外に置くときの置き場所（追加の画面で、仕訳との結びつきの下に置く）。
    * ボタンは `form` 属性で、この form を送る。`null` は置き場所の描画待ち
@@ -57,6 +64,18 @@ export function ReceiptFieldsForm({
   // AI の候補を入れた欄（未保存）。直す・保存すると外れる
   const [suggested, setSuggested] = useState<ReadonlySet<keyof Values>>(new Set());
   const appliedReading = useRef<string | undefined>(undefined);
+
+  const notify = useRef(onValuesChange);
+  notify.current = onValuesChange;
+  const { transactionDate, amount, partnerName } = values;
+  useEffect(() => {
+    const yen = amount.trim() === "" ? null : parseWholeYen(amount, { min: 1 });
+    notify.current?.({
+      transactionDate: transactionDate === "" ? null : transactionDate,
+      amount: yen,
+      partnerName: partnerName.trim() === "" ? null : partnerName.trim(),
+    });
+  }, [transactionDate, amount, partnerName]);
 
   useEffect(() => {
     if (reading === undefined || appliedReading.current === reading.id) return;

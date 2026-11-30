@@ -22,11 +22,14 @@ import { invalidateLedger } from "@/lib/queries";
 import { journalCandidatesQuery, postReceiptLink } from "./api";
 import { LinkJournalRow } from "./LinkJournalRow";
 import {
+  buildJournalCandidates,
   CANDIDATE_VISIBLE_COUNT,
   CANDIDATE_WINDOW_DAYS,
   describeJournal,
+  type JournalCandidate,
+  type ReceiptValues,
   rankCandidates,
-  receiptBaseDate,
+  resolveLinkTarget,
 } from "./link-suggestion";
 import { useReceiptReading } from "./reading";
 
@@ -45,20 +48,22 @@ const debitTotal = (journal: { lines: readonly { side: string; amount: number }[
 export function LinkJournalDialog({
   entityId,
   receipt,
+  target,
   open,
   onClose,
 }: {
   entityId: string;
   receipt: ReceiptDetail;
+  /** 値の入力欄にいま入っている値（未保存を含む）。なければ保存済みの値で探す */
+  target?: ReceiptValues | undefined;
   open: boolean;
   onClose: () => void;
 }) {
   const queryClient = useQueryClient();
   const replacing = receipt.linkState === "linked";
-  const candidates = useQuery({ ...journalCandidatesQuery(entityId, receipt.id), enabled: open });
   const [keyword, setKeyword] = useState("");
   const [searched, setSearched] = useState<string>();
-  const [expanded, setExpanded] = useState(false);
+  const [visibleCount, setVisibleCount] = useState(CANDIDATE_VISIBLE_COUNT);
   const found = useInfiniteQuery({
     ...journalSearchQuery(entityId, { includeVoided: false, q: searched }),
     enabled: open && searched !== undefined,
@@ -84,7 +89,7 @@ export function LinkJournalDialog({
     setReason("");
     setKeyword("");
     setSearched(undefined);
-    setExpanded(false);
+    setVisibleCount(CANDIDATE_VISIBLE_COUNT);
     link.reset();
     onClose();
   };
@@ -111,19 +116,25 @@ export function LinkJournalDialog({
     setSearched(undefined);
   };
 
-  // 候補の行に添える摘要・取引先・科目。読み込み中・取れないときは添えず、候補だけの表示にする
-  const base = receiptBaseDate(receipt);
+  // 候補の基準は、入力欄にいま入っている値（`target`。保存前を含む）、なければ保存済みの値。日付が空なら受領日。
+  // 候補の API は保存済みの値だけで探すので、前後の仕訳（摘要・取引先・科目にも使う）から web で作る。
+  // 前後の仕訳が取れないときだけ、候補の API の結果を使う
+  const { usable } = useReceiptReading(receipt);
+  const linkTarget = resolveLinkTarget(receipt, target);
   const nearby = useQuery({
     ...journalWindowQuery(
       entityId,
-      addDays(base, -CANDIDATE_WINDOW_DAYS),
-      addDays(base, CANDIDATE_WINDOW_DAYS),
+      addDays(linkTarget.date, -CANDIDATE_WINDOW_DAYS),
+      addDays(linkTarget.date, CANDIDATE_WINDOW_DAYS),
     ),
     enabled: open,
   });
+  const candidates = useQuery({
+    ...journalCandidatesQuery(entityId, receipt.id),
+    enabled: open && nearby.isError,
+  });
   const accounts = useQuery({ ...accountsQuery(entityId), enabled: open });
   const partners = useQuery({ ...partnersQuery(entityId), enabled: open });
-  const { usable } = useReceiptReading(receipt);
   const accountsById = useMemo(
     () => new Map((accounts.data ?? []).map((a) => [a.id, { code: a.code, name: a.name }])),
     [accounts.data],
@@ -146,13 +157,21 @@ export function LinkJournalDialog({
     () => new Set((nearby.data ?? []).filter((j) => j.receiptCount > 0).map((j) => j.id)),
     [nearby.data],
   );
-  const unlinked = (candidates.data ?? []).filter((c) => !withReceipts.has(c.journal.id));
+  // 結びつき済みを外してから上限の件数に絞る（結びつき済みが枠を埋めないように）
+  const pool: JournalCandidate[] | undefined = nearby.isSuccess
+    ? buildJournalCandidates(
+        linkTarget,
+        nearby.data.filter((j) => !withReceipts.has(j.id)),
+      )
+    : candidates.data;
+  const poolPending = nearby.isPending || (nearby.isError && candidates.isPending);
+  const unlinked = (pool ?? []).filter((c) => !withReceipts.has(c.journal.id));
   const ranked = rankCandidates(
     unlinked,
-    { partnerName: receipt.partnerName, accountCode: usable?.candidates.accountCode ?? null },
+    { partnerName: linkTarget.partnerName, accountCode: usable?.candidates.accountCode ?? null },
     (c) => describe(c.journal.id),
   );
-  const shown = expanded ? ranked : ranked.slice(0, CANDIDATE_VISIBLE_COUNT);
+  const shown = ranked.slice(0, visibleCount);
   const hiddenCount = ranked.length - shown.length;
 
   const items = found.data?.pages.flatMap((p) => p.journals);
@@ -164,7 +183,7 @@ export function LinkJournalDialog({
         if (!next && !link.isPending) close();
       }}
     >
-      <DialogContent>
+      <DialogContent className="max-h-[90dvh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>仕訳に結びつける</DialogTitle>
           <DialogDescription>
@@ -225,18 +244,20 @@ export function LinkJournalDialog({
         ) : (
           <section aria-label="候補の仕訳" className="grid gap-2">
             <h3 className="text-sm font-medium">候補（取引年月日の前後）</h3>
-            <ApiErrorMessage error={candidates.error} />
-            {candidates.isPending && <Loading />}
-            {candidates.data?.length === 0 && (
-              <p className="text-sm text-muted-foreground">候補の仕訳がありません。</p>
+            {linkTarget.usesReceivedDate && (
+              <p className="text-xs text-muted-foreground">
+                取引年月日がないため受領日の前後で探しています
+              </p>
             )}
-            {candidates.data !== undefined &&
-              candidates.data.length > 0 &&
-              unlinked.length === 0 && (
-                <p className="text-sm text-muted-foreground">
-                  候補の仕訳がありません。証憑が結びついた仕訳は、キーワードで探せます。
-                </p>
-              )}
+            <ApiErrorMessage error={candidates.error} />
+            {poolPending && <Loading />}
+            {pool !== undefined && unlinked.length === 0 && (
+              <p className="text-sm text-muted-foreground">
+                {withReceipts.size > 0
+                  ? "候補の仕訳がありません。証憑が結びついた仕訳は、キーワードで探せます。"
+                  : "候補の仕訳がありません。"}
+              </p>
+            )}
             <ul className="grid gap-2">
               {shown.map(({ item: c, reasons, recommended }) => (
                 <LinkJournalRow
@@ -257,7 +278,7 @@ export function LinkJournalDialog({
                 variant="outline"
                 size="sm"
                 className="justify-self-center"
-                onClick={() => setExpanded(true)}
+                onClick={() => setVisibleCount((n) => n + CANDIDATE_VISIBLE_COUNT)}
               >
                 ほかの候補を表示（{hiddenCount} 件）
               </Button>

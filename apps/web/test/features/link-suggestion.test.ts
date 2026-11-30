@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
+  buildJournalCandidates,
   describeJournal,
   type JournalDescription,
   rankCandidates,
-  receiptBaseDate,
+  resolveLinkTarget,
 } from "@/features/receipts/link-suggestion";
 
 // 証憑の結びつけ先の提案（G4）。点を付けて並べ直すだけの純粋関数
@@ -25,17 +26,113 @@ const facts =
   });
 const none = { partnerName: null, accountCode: null };
 
-describe("receiptBaseDate", () => {
-  it("取引年月日があればそれ、なければ受領日の日本時間の日付", () => {
+describe("resolveLinkTarget", () => {
+  const saved = (over: object = {}) => ({
+    transactionDate: null,
+    amount: null,
+    partnerName: null,
+    receivedAt: "2026-11-21T01:00:00Z",
+    ...over,
+  });
+  const input = (over: object = {}) => ({
+    transactionDate: null,
+    amount: null,
+    partnerName: null,
+    ...over,
+  });
+
+  it("入力欄の値を基準にし、なければ保存済みの値", () => {
+    const receipt = saved({ transactionDate: "2026-11-02", amount: 500, partnerName: "保存の店" });
+    expect(resolveLinkTarget(receipt)).toEqual({
+      date: "2026-11-02",
+      amount: 500,
+      partnerName: "保存の店",
+      usesReceivedDate: false,
+    });
     expect(
-      receiptBaseDate({ transactionDate: "2026-10-01", receivedAt: "2026-10-20T09:00:00Z" }),
-    ).toBe("2026-10-01");
-    expect(receiptBaseDate({ transactionDate: null, receivedAt: "2026-10-20T09:00:00Z" })).toBe(
-      "2026-10-20",
-    );
-    expect(receiptBaseDate({ transactionDate: null, receivedAt: "2026-10-20T16:00:00Z" })).toBe(
+      resolveLinkTarget(
+        receipt,
+        input({ transactionDate: "2026-11-06", amount: 900, partnerName: "入力の店" }),
+      ),
+    ).toEqual({
+      date: "2026-11-06",
+      amount: 900,
+      partnerName: "入力の店",
+      usesReceivedDate: false,
+    });
+  });
+
+  it("入力欄の日付が空なら受領日の日本時間の日付（保存済みの日付は使わない）", () => {
+    expect(
+      resolveLinkTarget(saved({ transactionDate: "2026-11-02" }), input({ amount: 900 })),
+    ).toEqual({ date: "2026-11-21", amount: 900, partnerName: null, usesReceivedDate: true });
+    expect(resolveLinkTarget(saved())).toEqual({
+      date: "2026-11-21",
+      amount: null,
+      partnerName: null,
+      usesReceivedDate: true,
+    });
+    // 受領日は UTC。日本時間で翌日になる時刻は翌日の日付
+    expect(resolveLinkTarget(saved({ receivedAt: "2026-10-20T16:00:00Z" })).date).toBe(
       "2026-10-21",
     );
+  });
+});
+
+describe("buildJournalCandidates", () => {
+  const journal = (
+    journalNo: number,
+    date: string,
+    debit: number,
+    status: "active" | "voided" = "active",
+  ) => ({
+    id: `j${journalNo}`,
+    journalNo,
+    date,
+    status,
+    lines: [
+      { side: "debit" as const, amount: debit },
+      { side: "credit" as const, amount: debit },
+    ],
+  });
+  const target = { date: "2026-11-06", amount: 1100 };
+
+  it("基準日 ± 14 日の取消でない仕訳を、金額一致 → 日数差 → 金額の差 → 仕訳番号で並べる", () => {
+    const built = buildJournalCandidates(target, [
+      journal(1, "2026-11-20", 1100), // 14 日: 範囲内
+      journal(2, "2026-11-21", 1100), // 15 日: 範囲外
+      journal(3, "2026-10-23", 1100), // -14 日: 範囲内
+      journal(4, "2026-11-06", 1100, "voided"), // 取消
+      journal(5, "2026-11-06", 3000),
+      journal(6, "2026-11-07", 1200),
+      journal(7, "2026-11-07", 1150),
+      journal(8, "2026-11-07", 1150),
+    ]);
+    expect(built.map((c) => [c.journal.journalNo, c.daysDiff, c.amountMatches])).toEqual([
+      [1, 14, true],
+      [3, 14, true],
+      [5, 0, false],
+      [7, 1, false],
+      [8, 1, false],
+      [6, 1, false],
+    ]);
+    expect(built[0]?.total).toBe(1100);
+    expect(built[0]?.journal).toEqual({
+      id: "j1",
+      journalNo: 1,
+      date: "2026-11-20",
+      status: "active",
+    });
+  });
+
+  it("金額が未入力なら一致なしで、日数差 → 仕訳番号。上限は 20 件", () => {
+    const journals = Array.from({ length: 25 }, (_, i) =>
+      journal(i + 1, i < 3 ? "2026-11-06" : "2026-11-07", 1100),
+    );
+    const built = buildJournalCandidates({ ...target, amount: null }, journals);
+    expect(built).toHaveLength(20);
+    expect(built.some((c) => c.amountMatches)).toBe(false);
+    expect(built.slice(0, 4).map((c) => c.journal.journalNo)).toEqual([1, 2, 3, 4]);
   });
 });
 

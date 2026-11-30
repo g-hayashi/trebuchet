@@ -16,12 +16,96 @@ function tokyoDate(iso: string): string {
   return new Date(Date.parse(iso) + 9 * 60 * 60 * 1000).toISOString().slice(0, 10);
 }
 
-/** 候補の基準日。取引年月日、なければ受領日 */
-export function receiptBaseDate(receipt: {
+/**
+ * 候補に出す上限。server の domain の `RECEIPT_CANDIDATE_LIMIT`
+ * （packages/domain/src/receipts/candidates.ts）と同じ値を写す
+ */
+export const CANDIDATE_LIMIT = 20;
+
+/** 証憑の値の入力欄にいま入っている値（保存前を含む。空欄・数値にできない金額は null） */
+export type ReceiptValues = {
   transactionDate: string | null;
-  receivedAt: string;
-}): string {
-  return receipt.transactionDate ?? tokyoDate(receipt.receivedAt);
+  amount: number | null;
+  partnerName: string | null;
+};
+
+/**
+ * 候補を探す基準。`values`（入力欄の値）、なければ保存済みの値。日付が空なら受領日で、
+ * そのとき `usesReceivedDate` が true
+ */
+export type LinkTarget = {
+  date: string;
+  amount: number | null;
+  partnerName: string | null;
+  usesReceivedDate: boolean;
+};
+
+export function resolveLinkTarget(
+  receipt: ReceiptValues & { receivedAt: string },
+  values?: ReceiptValues | undefined,
+): LinkTarget {
+  const { transactionDate, amount, partnerName } = values ?? receipt;
+  return {
+    date: transactionDate ?? tokyoDate(receipt.receivedAt),
+    amount,
+    partnerName,
+    usesReceivedDate: transactionDate === null,
+  };
+}
+
+/** 候補（server の `JournalCandidate` と同じ形） */
+export type JournalCandidate = {
+  journal: { id: string; journalNo: number; date: string; status: "active" | "voided" };
+  /** 借方合計 */
+  total: number;
+  /** 基準日との日数の差（絶対値） */
+  daysDiff: number;
+  /** 借方合計 = 金額（金額が未入力なら false） */
+  amountMatches: boolean;
+};
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+const daysBetween = (from: string, to: string) =>
+  Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / DAY_MS);
+
+/**
+ * 前後の仕訳から候補を作る。server の `rankJournalCandidates`（packages/domain/src/receipts/candidates.ts）と
+ * 同じ規則: 基準日 ± `CANDIDATE_WINDOW_DAYS` 日の取消でない仕訳を、
+ * ①借方合計 = 金額 ②日付の差 ③金額の差 ④仕訳番号 の順に並べ、上位 `CANDIDATE_LIMIT` 件
+ */
+export function buildJournalCandidates(
+  target: Pick<LinkTarget, "date" | "amount">,
+  journals: readonly {
+    id: string;
+    journalNo: number;
+    date: string;
+    status: "active" | "voided";
+    lines: readonly { side: string; amount: number }[];
+  }[],
+): JournalCandidate[] {
+  const { amount } = target;
+  const candidates: JournalCandidate[] = [];
+  for (const j of journals) {
+    if (j.status !== "active") continue;
+    const daysDiff = Math.abs(daysBetween(target.date, j.date));
+    if (daysDiff > CANDIDATE_WINDOW_DAYS) continue;
+    const total = j.lines.reduce((sum, l) => (l.side === "debit" ? sum + l.amount : sum), 0);
+    candidates.push({
+      journal: { id: j.id, journalNo: j.journalNo, date: j.date, status: j.status },
+      total,
+      daysDiff,
+      amountMatches: amount !== null && total === amount,
+    });
+  }
+  const amountGap = (c: JournalCandidate) => (amount === null ? 0 : Math.abs(c.total - amount));
+  candidates.sort(
+    (a, b) =>
+      Number(b.amountMatches) - Number(a.amountMatches) ||
+      a.daysDiff - b.daysDiff ||
+      amountGap(a) - amountGap(b) ||
+      a.journal.journalNo - b.journal.journalNo,
+  );
+  return candidates.slice(0, CANDIDATE_LIMIT);
 }
 
 export type LinkReason = "amount" | "partner" | "account";

@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReceiptDetail, ReceiptSummary } from "@trebuchet/schema";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -73,6 +73,8 @@ function linkApi(
   return mockApi({
     [`GET ${RECEIPT}`]: () => ok({ receipt: current }),
     [`GET ${RECEIPT}/journal-candidates`]: () => ok({ candidates: CANDIDATES }),
+    // 候補は前後の仕訳から作る（既定は CANDIDATES と同じ 2 件）
+    [`GET ${ENTITY}/journals`]: () => ok({ journals: WINDOW_JOURNALS, nextCursor: null }),
     [`POST ${RECEIPT}/link`]: (call) => {
       if (link) return link(call);
       const { journalId } = call.body as { journalId: string };
@@ -195,7 +197,10 @@ describe("証憑の仕訳との結びつき（結びつける）", () => {
   });
 
   it("候補がなければ知らせる", async () => {
-    linkApi({}, { extra: { [`GET ${RECEIPT}/journal-candidates`]: () => ok({ candidates: [] }) } });
+    linkApi(
+      {},
+      { extra: { [`GET ${ENTITY}/journals`]: () => ok({ journals: [], nextCursor: null }) } },
+    );
     renderReceipt();
     await userEvent.click(await screen.findByRole("button", { name: "仕訳に結びつける" }));
     const dialog = await screen.findByRole("dialog", { name: "仕訳に結びつける" });
@@ -430,11 +435,16 @@ describe("結びつけ先の候補の行と提案", () => {
     await waitFor(() => expect(posts(calls, "link")).toHaveLength(1));
   });
 
-  it("上位 5 件だけを出し、ほかの候補を開ける", async () => {
+  it("上位 5 件だけを出し、ほかの候補を開ける（前後の仕訳が取れず、候補の API の結果を使うとき）", async () => {
     const many = [1, 2, 3, 4, 5, 6, 7].map((n) => candidate(n, "2026-10-20", 500 + n, n));
     linkApi(
       {},
-      { extra: { [`GET ${RECEIPT}/journal-candidates`]: () => ok({ candidates: many }) } },
+      {
+        extra: {
+          [`GET ${ENTITY}/journals`]: () => ({ status: 500, body: { message: "失敗" } }),
+          [`GET ${RECEIPT}/journal-candidates`]: () => ok({ candidates: many }),
+        },
+      },
     );
     renderReceipt();
     const { u, dialog } = await openDialog();
@@ -458,6 +468,25 @@ describe("結びつけ先の候補の行と提案", () => {
     expect(items[0]).toHaveTextContent("1,100");
     await u.click(within(dialog).getByRole("button", { name: "仕訳 No.3 に結びつける" }));
     await waitFor(() => expect(posts(calls, "link")).toHaveLength(1));
+  });
+
+  it("証憑が結びついた仕訳を外してから上限の件数に絞る（結びつき済みが枠を埋めない）", async () => {
+    const [first, second] = WINDOW_JOURNALS;
+    // 金額が一致して上位に並ぶ結びつき済みの仕訳が 20 件と、結びついていない仕訳が 1 件
+    const linkedMany = Array.from({ length: 20 }, (_, i) => ({
+      ...first,
+      id: uuid(7000 + i),
+      journalNo: 100 + i,
+      receiptCount: 1,
+    }));
+    linkApi({}, { extra: supportApi({ journals: [...linkedMany, second], nextCursor: null }) });
+    renderReceipt();
+    const { dialog } = await openDialog();
+    await waitFor(() => {
+      const items = within(dialog).getAllByRole("listitem");
+      expect(items).toHaveLength(1);
+      expect(items[0]).toHaveTextContent("仕訳 No.5");
+    });
   });
 
   it("証憑がすでに結びついた仕訳は候補に出さない。全部そうなら検索で探せると示す", async () => {
@@ -572,6 +601,188 @@ describe("結びつけ先の候補の行と提案", () => {
     await u.click(within(dialog).getByRole("button", { name: "候補に戻る" }));
     expect(await within(dialog).findByRole("region", { name: "候補の仕訳" })).toBeInTheDocument();
     expect(within(dialog).queryByRole("region", { name: "検索結果" })).not.toBeInTheDocument();
+  });
+});
+
+// ---- 基準の値（保存済み → AI の読み取り → 受領日）と、画面に収まる高さ ----
+
+const plainJournal = (journalNo: number, date: string, amount = 1100) =>
+  windowJournal(journalNo, date, `メモ${journalNo}`, [
+    jline(journalNo * 10, "debit", supplies.id, amount),
+    jline(journalNo * 10 + 1, "credit", bank.id, amount),
+  ]);
+const readingOf = (over: Partial<ReceiptReadingCandidates>) => ({
+  readings: [
+    receiptReading({
+      candidates: {
+        transactionDate: null,
+        amount: null,
+        partnerName: null,
+        accountCode: null,
+        taxCategory: null,
+        ...over,
+      },
+    }),
+  ],
+});
+type ReceiptReadingCandidates = ReturnType<typeof receiptReading>["candidates"];
+
+/** 範囲（dateFrom・dateTo）で絞った仕訳を返す。候補 API は受領日（11/21）が基準の結果を返す */
+function rangedApi(journals: ReturnType<typeof plainJournal>[]) {
+  return {
+    ...supportApi(),
+    [`GET ${ENTITY}/journals`]: (call: ApiCall) =>
+      ok({
+        journals: journals.filter(
+          (j) =>
+            j.date >= (call.query.dateFrom ?? "0000-01-01") &&
+            j.date <= (call.query.dateTo ?? "9999-12-31"),
+        ),
+        nextCursor: null,
+      }),
+    [`GET ${RECEIPT}/journal-candidates`]: () =>
+      ok({
+        candidates: [candidate(12, "2026-11-30", 1100, 9), candidate(13, "2026-11-22", 1100, 1)],
+      }),
+  };
+}
+const UNSAVED = { transactionDate: null, amount: null, partnerName: null };
+
+describe("結びつけ先の基準", () => {
+  const journals = [
+    plainJournal(10, "2026-11-05"),
+    plainJournal(11, "2026-11-06"),
+    plainJournal(12, "2026-11-30"),
+    plainJournal(13, "2026-11-22"),
+  ];
+
+  it("入力欄に AI の候補が入っている（未保存）と、その日付の前後の仕訳を出す（受領日の前後は出さない）", async () => {
+    const calls = linkApi(
+      {
+        ...UNSAVED,
+        receivedAt: "2026-11-21T01:00:00.000Z",
+        ...readingOf({ transactionDate: "2026-11-06", amount: 1100 }),
+      },
+      { extra: rangedApi(journals) },
+    );
+    renderReceipt();
+    await waitFor(() => expect(screen.getByLabelText("取引年月日")).toHaveValue("2026-11-06"));
+    const { dialog } = await openDialog();
+    await waitFor(() => expect(within(dialog).getAllByRole("listitem")).toHaveLength(2));
+    const items = within(dialog).getAllByRole("listitem");
+    expect(items[0]).toHaveTextContent("仕訳 No.11");
+    expect(items[0]).toHaveTextContent("金額が一致");
+    expect(items[1]).toHaveTextContent("仕訳 No.10");
+    expect(within(dialog).queryByText(/仕訳 No\.12/)).not.toBeInTheDocument();
+    expect(within(dialog).queryByText(/仕訳 No\.13/)).not.toBeInTheDocument();
+    expect(within(dialog).queryByText(/AI の読み取りの値/)).not.toBeInTheDocument();
+    expect(within(dialog).queryByText(/受領日の前後/)).not.toBeInTheDocument();
+    const window = calls.find(
+      (c) => c.method === "GET" && c.path === `${ENTITY}/journals` && c.query.dateFrom,
+    );
+    expect(window?.query).toMatchObject({ dateFrom: "2026-10-23", dateTo: "2026-11-20" });
+  });
+
+  it("入力欄の日付・金額を手で変えると（未保存）、その値の前後・金額で探す", async () => {
+    const calls = linkApi(
+      { ...UNSAVED, transactionDate: "2026-11-22", amount: 1100 },
+      {
+        extra: rangedApi([
+          plainJournal(10, "2026-11-05", 2000),
+          plainJournal(11, "2026-11-06", 1100),
+          plainJournal(13, "2026-11-22", 1100),
+        ]),
+      },
+    );
+    renderReceipt();
+    const u = userEvent.setup();
+    const date = await screen.findByLabelText("取引年月日");
+    await waitFor(() => expect(date).toHaveValue("2026-11-22"));
+    fireEvent.change(date, { target: { value: "2026-11-06" } });
+    await u.clear(screen.getByLabelText("金額"));
+    await u.type(screen.getByLabelText("金額"), "2,000");
+    const { dialog } = await openDialog();
+    await waitFor(() => expect(within(dialog).getAllByRole("listitem")).toHaveLength(2));
+    const items = within(dialog).getAllByRole("listitem");
+    expect(items[0]).toHaveTextContent("仕訳 No.10");
+    expect(items[0]).toHaveTextContent("金額が一致");
+    expect(items[1]).toHaveTextContent("仕訳 No.11");
+    expect(within(dialog).queryByText(/仕訳 No\.13/)).not.toBeInTheDocument();
+    const window = calls.filter(
+      (c) => c.method === "GET" && c.path === `${ENTITY}/journals` && c.query.dateFrom,
+    );
+    expect(window.at(-1)?.query).toMatchObject({ dateFrom: "2026-10-23", dateTo: "2026-11-20" });
+  });
+
+  it("入力欄をいじらなければ、保存済みの値の前後で探す", async () => {
+    const calls = linkApi(
+      { ...UNSAVED, transactionDate: "2026-11-22", amount: 1100 },
+      { extra: rangedApi(journals) },
+    );
+    renderReceipt();
+    const { dialog } = await openDialog();
+    await waitFor(() => expect(within(dialog).getAllByRole("listitem")).toHaveLength(2));
+    const items = within(dialog).getAllByRole("listitem");
+    expect(items[0]).toHaveTextContent("仕訳 No.13");
+    expect(items[1]).toHaveTextContent("仕訳 No.12");
+    expect(within(dialog).queryByText(/受領日の前後/)).not.toBeInTheDocument();
+    const window = calls.find(
+      (c) => c.method === "GET" && c.path === `${ENTITY}/journals` && c.query.dateFrom,
+    );
+    expect(window?.query).toMatchObject({ dateFrom: "2026-11-08", dateTo: "2026-12-06" });
+  });
+
+  it("取引年月日が空なら受領日の前後で探し、そのことを示す", async () => {
+    linkApi({ ...UNSAVED, receivedAt: "2026-11-21T01:00:00.000Z" }, { extra: rangedApi(journals) });
+    renderReceipt();
+    const { dialog } = await openDialog();
+    await waitFor(() => expect(within(dialog).getAllByRole("listitem")).toHaveLength(2));
+    expect(within(dialog).getAllByRole("listitem")[0]).toHaveTextContent("仕訳 No.13");
+    expect(
+      within(dialog).getByText("取引年月日がないため受領日の前後で探しています"),
+    ).toBeInTheDocument();
+  });
+
+  it("保存済みの日付を入力欄で空にすると、受領日の前後で探す", async () => {
+    linkApi(
+      { ...UNSAVED, transactionDate: "2026-11-06", receivedAt: "2026-11-21T01:00:00.000Z" },
+      { extra: rangedApi(journals) },
+    );
+    renderReceipt();
+    const date = await screen.findByLabelText("取引年月日");
+    await waitFor(() => expect(date).toHaveValue("2026-11-06"));
+    fireEvent.change(date, { target: { value: "" } });
+    const { dialog } = await openDialog();
+    await waitFor(() =>
+      expect(within(dialog).getAllByRole("listitem")[0]).toHaveTextContent("仕訳 No.13"),
+    );
+    expect(
+      within(dialog).getByText("取引年月日がないため受領日の前後で探しています"),
+    ).toBeInTheDocument();
+  });
+});
+
+describe("ほかの候補の表示と、ダイアログの高さ", () => {
+  it("ほかの候補は 5 件ずつ開き、残りの件数を示す", async () => {
+    const many = Array.from({ length: 12 }, (_, i) => plainJournal(i + 1, "2026-10-20", 500 + i));
+    linkApi({}, { extra: rangedApi(many) });
+    renderReceipt();
+    const { u, dialog } = await openDialog();
+    await waitFor(() => expect(within(dialog).getAllByRole("listitem")).toHaveLength(5));
+    await u.click(within(dialog).getByRole("button", { name: "ほかの候補を表示（7 件）" }));
+    expect(within(dialog).getAllByRole("listitem")).toHaveLength(10);
+    await u.click(within(dialog).getByRole("button", { name: "ほかの候補を表示（2 件）" }));
+    expect(within(dialog).getAllByRole("listitem")).toHaveLength(12);
+    expect(
+      within(dialog).queryByRole("button", { name: /ほかの候補を表示/ }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("ダイアログは画面の高さに収め、はみ出す分をスクロールにする", async () => {
+    linkApi({});
+    renderReceipt();
+    const { dialog } = await openDialog();
+    expect(dialog).toHaveClass("max-h-[90dvh]", "overflow-y-auto");
   });
 });
 

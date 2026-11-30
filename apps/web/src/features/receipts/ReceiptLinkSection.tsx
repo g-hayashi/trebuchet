@@ -9,6 +9,7 @@ import { invalidateLedger } from "@/lib/queries";
 import { linkClass } from "@/lib/styles";
 import { postReceiptUnlink } from "./api";
 import { LinkJournalDialog } from "./LinkJournalDialog";
+import type { ReceiptValues } from "./link-suggestion";
 
 /**
  * 証憑の詳細の「仕訳との結びつき」（010/US3、010/FR-010・011・013）。結びつける・付け替える・解除する・
@@ -18,9 +19,12 @@ import { LinkJournalDialog } from "./LinkJournalDialog";
 export function ReceiptLinkSection({
   entityId,
   receipt,
+  target,
 }: {
   entityId: string;
   receipt: ReceiptDetail;
+  /** 値の入力欄にいま入っている値（未保存を含む）。仕訳の候補を探す基準にする */
+  target?: ReceiptValues | undefined;
 }) {
   const queryClient = useQueryClient();
   const [linking, setLinking] = useState(false);
@@ -82,6 +86,7 @@ export function ReceiptLinkSection({
       <LinkJournalDialog
         entityId={entityId}
         receipt={receipt}
+        target={target}
         open={linking}
         onClose={() => setLinking(false)}
       />
