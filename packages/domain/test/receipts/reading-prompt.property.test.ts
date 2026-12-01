@@ -142,6 +142,9 @@ describe("INV-66: buildReceiptReadingRequest", () => {
     expect(RECEIPT_READING_SYSTEM_PROMPT).not.toContain('"transactionDate": "YYYY-MM-DD"');
     expect(RECEIPT_READING_SYSTEM_PROMPT).toContain("西暦に換算しない");
     expect(RECEIPT_READING_SYSTEM_PROMPT).toContain("令和8年11月6日 / R8.11.6 / 2026/11/06");
+    expect(RECEIPT_READING_SYSTEM_PROMPT).toContain(
+      "曜日・時刻は付けず、年月日だけを書いてあるとおりの表記で",
+    );
   });
 
   it("画像の長辺の上限は 2,048 画素", () => {
