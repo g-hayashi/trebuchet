@@ -15,7 +15,7 @@ const SKIP_REASONS = {
 const HOURS_ERROR = "0.5 時間単位で入力してください";
 
 /**
- * 工数がなくて飛ばした（時間単価型の）取引先に、その月の時間を入れる。
+ * 時間単価型の取引先に、その月の時間を入れる（工数がなくて飛ばした取引先と、保存済みの工数を直す取引先）。
  * 保存はこの取引先だけ（PUT は送った取引先だけを上書きする）。成功したら `onSaved` で案を作り直す
  */
 function HoursForm({
@@ -23,16 +23,23 @@ function HoursForm({
   month,
   partnerId,
   partnerName,
+  initialHours,
+  submitLabel = "この時間で案を作る",
   onSaved,
+  onCancel,
 }: {
   entityId: string;
   month: string;
   partnerId: string;
   partnerName: string;
+  /** 入力欄の初めの値（保存済みの工数を直すとき） */
+  initialHours?: number;
+  submitLabel?: string;
   onSaved: () => void;
+  onCancel?: () => void;
 }) {
   const errorId = useId();
-  const [value, setValue] = useState("");
+  const [value, setValue] = useState(initialHours === undefined ? "" : String(initialHours));
   const [error, setError] = useState<string>();
   const save = useMutation({
     mutationFn: (hours: number) => putWorkHours(entityId, month, [{ partnerId, hours }]),
@@ -62,13 +69,77 @@ function HoursForm({
         />
         <span>時間</span>
         <Button type="submit" variant="outline" size="sm" disabled={save.isPending}>
-          この時間で案を作る
+          {submitLabel}
         </Button>
+        {onCancel && (
+          <Button type="button" variant="ghost" size="sm" onClick={onCancel}>
+            やめる
+          </Button>
+        )}
       </div>
       <FieldError id={errorId} message={error} />
       <ApiErrorMessage error={save.error} />
     </form>
   );
+}
+
+/**
+ * 案ができた時間単価型の取引先の、保存済みの工数。直して案を作り直せる。
+ * 案の数量の編集（下の案だけを直す。保存しない）とは別で、こちらは工数を保存して案を作り直す
+ */
+function SavedHours({
+  entityId,
+  month,
+  partnerId,
+  partnerName,
+  hours,
+  onSaved,
+}: {
+  entityId: string;
+  month: string;
+  partnerId: string;
+  partnerName: string;
+  hours: number;
+  onSaved: () => void;
+}) {
+  const [editing, setEditing] = useState(false);
+  return (
+    <fieldset aria-label={`${partnerName} の工数`} className="grid min-w-0 gap-1 text-sm">
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="tabular-nums">工数 {hours} 時間</span>
+        {!editing && (
+          <Button type="button" variant="outline" size="sm" onClick={() => setEditing(true)}>
+            工数を直す
+          </Button>
+        )}
+      </div>
+      {editing && (
+        <>
+          <p className="text-muted-foreground">
+            保存した工数を直して案を作り直します。案の数量だけを直すときは、下の案の数量を編集してください（保存はされません）
+          </p>
+          <HoursForm
+            entityId={entityId}
+            month={month}
+            partnerId={partnerId}
+            partnerName={partnerName}
+            initialHours={hours}
+            submitLabel="この時間で案を作り直す"
+            onSaved={onSaved}
+            onCancel={() => setEditing(false)}
+          />
+        </>
+      )}
+    </fieldset>
+  );
+}
+
+/** 時間単価型の案（数量と単位「時間」の 1 行）の工数。月額定額型の案は null */
+function hoursOfDraft(draft: InvoiceDraftResult["drafts"][number]): number | null {
+  const [item] = draft.items;
+  return draft.items.length === 1 && item?.unit === "時間" && item.quantity !== undefined
+    ? item.quantity
+    : null;
 }
 
 /** 請求書の案の一覧（取引先ごとに 1 通）と、案を作れなかった取引先 */
@@ -106,16 +177,30 @@ export function InvoiceDraftList({
       {drafts.length === 0 && (
         <p className="text-sm text-muted-foreground">この月の請求書の案はありません。</p>
       )}
-      {drafts.map((draft) => (
-        <InvoiceDraftEditor
-          key={keyOf(draft)}
-          entityId={entityId}
-          draft={draft}
-          partnerName={nameOf(draft.partnerId)}
-          existing={issuedInvoices?.get(keyOf(draft))}
-          primary={keyOf(draft) === primaryKey}
-        />
-      ))}
+      {drafts.map((draft) => {
+        const hours = hoursOfDraft(draft);
+        return (
+          <div key={keyOf(draft)} className="grid gap-2">
+            {hours !== null && (
+              <SavedHours
+                entityId={entityId}
+                month={month}
+                partnerId={draft.partnerId}
+                partnerName={nameOf(draft.partnerId)}
+                hours={hours}
+                onSaved={onHoursSaved}
+              />
+            )}
+            <InvoiceDraftEditor
+              entityId={entityId}
+              draft={draft}
+              partnerName={nameOf(draft.partnerId)}
+              existing={issuedInvoices?.get(keyOf(draft))}
+              primary={keyOf(draft) === primaryKey}
+            />
+          </div>
+        );
+      })}
       {skipped.length > 0 && (
         <ul className="grid gap-3 text-sm text-muted-foreground">
           {skipped.map((s) => (

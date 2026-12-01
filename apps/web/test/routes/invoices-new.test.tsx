@@ -733,3 +733,103 @@ describe("工数が未入力の取引先に時間を入れて案を作る（005 
     expect(screen.getAllByLabelText(/の時間$/)).toHaveLength(1);
   });
 });
+
+describe("案ができた時間単価の取引先の保存済みの工数を直す（005 FR-005）", () => {
+  const putPath = `PUT ${BASE}/work-hours/2026-10`;
+
+  /** 1 回目の案は工数 40.5 時間、直した後の 2 回目の案は 4.5 時間 */
+  function setupFix(extra: Parameters<typeof mockApi>[0] = {}) {
+    let drafts = 0;
+    const calls = mockApi({
+      [`GET ${BASE}/partners`]: () => ok({ partners: PARTNERS }),
+      [`POST ${BASE}/invoices/drafts`]: () => {
+        drafts += 1;
+        const hourly =
+          drafts === 1
+            ? hourlyDraft()
+            : hourlyDraft({
+                items: [
+                  {
+                    name: "システム開発",
+                    quantity: 4.5,
+                    unit: "時間",
+                    unitPrice: 10_000,
+                    amount: 45_000,
+                    taxCategory: "SALES_10",
+                    taxRate: 10,
+                  },
+                ],
+                total: 45_000,
+              });
+        return ok({ drafts: [hourly, monthlyDraft], skipped: [] });
+      },
+      [putPath]: () => ok({ entries: [{ partnerId: "p1", hours: 4.5 }] }),
+      ...extra,
+    });
+    renderRoute(Route, {
+      path: "/e/$entityId/invoices/new",
+      url: "/e/e1/invoices/new?month=2026-10",
+    });
+    return calls;
+  }
+
+  it("案ができた時間単価の取引先には保存済みの工数を示し、月額の取引先には出さない", async () => {
+    setupFix();
+    await makeDrafts(user());
+    await screen.findByRole("region", { name: "請求書の案（B 商事）" });
+
+    const group = screen.getByRole("group", { name: "株式会社A の工数" });
+    expect(within(group).getByText("工数 40.5 時間")).toBeInTheDocument();
+    const button = within(group).getByRole("button", { name: "工数を直す" });
+    expect(button.className).not.toContain("bg-primary");
+    expect(screen.queryByRole("group", { name: "B 商事 の工数" })).not.toBeInTheDocument();
+    expect(screen.getAllByRole("button", { name: "工数を直す" })).toHaveLength(1);
+    // 押すまで入力欄は出さない
+    expect(screen.queryByLabelText("株式会社A の時間")).not.toBeInTheDocument();
+  });
+
+  it("直すと、その取引先だけを PUT して同じ月で案を作り直し、新しい工数が数量に入る", async () => {
+    const calls = setupFix();
+    const u = user();
+    await makeDrafts(u);
+    const group = await screen.findByRole("group", { name: "株式会社A の工数" });
+    await u.click(within(group).getByRole("button", { name: "工数を直す" }));
+
+    const hours = screen.getByLabelText("株式会社A の時間");
+    expect(hours).toHaveValue(40.5);
+    await u.clear(hours);
+    await u.type(hours, "4.5");
+    await u.click(screen.getByRole("button", { name: "この時間で案を作り直す" }));
+
+    await waitFor(() =>
+      expect(
+        within(screen.getByRole("group", { name: "株式会社A の工数" })).getByText("工数 4.5 時間"),
+      ).toBeInTheDocument(),
+    );
+    const put = calls.filter((c) => c.method === "PUT");
+    expect(put).toHaveLength(1);
+    expect(put[0]?.path).toBe(`${BASE}/work-hours/2026-10`);
+    expect(put[0]?.body).toEqual({ entries: [{ partnerId: "p1", hours: 4.5 }] });
+    const posts = calls.filter((c) => c.method === "POST" && c.path === `${BASE}/invoices/drafts`);
+    expect(posts).toHaveLength(2);
+    expect(posts[1]?.body).toEqual({ month: "2026-10" });
+    const region = screen.getByRole("region", { name: "請求書の案（株式会社A）" });
+    expect(within(region).getByLabelText("数量 1")).toHaveValue(4.5);
+    expect(screen.queryByLabelText("株式会社A の時間")).not.toBeInTheDocument();
+  });
+
+  it("0.5 時間単位でない時間は送らない", async () => {
+    const calls = setupFix();
+    const u = user();
+    await makeDrafts(u);
+    const group = await screen.findByRole("group", { name: "株式会社A の工数" });
+    await u.click(within(group).getByRole("button", { name: "工数を直す" }));
+    const hours = screen.getByLabelText("株式会社A の時間");
+    await u.clear(hours);
+    await u.type(hours, "1.25");
+    await u.click(screen.getByRole("button", { name: "この時間で案を作り直す" }));
+
+    expect(await screen.findByText("0.5 時間単位で入力してください")).toBeInTheDocument();
+    expect(calls.some((c) => c.method === "PUT")).toBe(false);
+  });
+});

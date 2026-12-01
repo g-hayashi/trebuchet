@@ -27,10 +27,16 @@ function NewInvoicesPage() {
   const month = search.month ?? lastMonth();
   const partners = useQuery(partnersQuery(entityId));
   // 案は対象月ごとに作る。月を変えたら、前の月の案は出さない
-  const [made, setMade] = useState<{ month: string; result: InvoiceDraftResult }>();
+  // revision は案を作るたびに増やす。案の編集の入力は案の値で始まるので、作り直した案では入力ごと作り直す
+  const [made, setMade] = useState<{
+    month: string;
+    result: InvoiceDraftResult;
+    revision: number;
+  }>();
   const create = useMutation({
     mutationFn: () => postInvoiceDrafts(entityId, month),
-    onSuccess: (result) => setMade({ month, result }),
+    onSuccess: (result) =>
+      setMade((prev) => ({ month, result, revision: (prev?.revision ?? 0) + 1 })),
   });
   const partnerNames = new Map(partners.data?.map((p) => [p.id, p.name]));
   const inactivePartnerIds = new Set(
@@ -103,6 +109,7 @@ function NewInvoicesPage() {
       <ApiErrorMessage error={create.error ?? partners.error} />
       {made && made.month === month && partners.data && (
         <InvoiceDraftList
+          key={made.revision}
           entityId={entityId}
           month={month}
           result={made.result}
