@@ -155,6 +155,31 @@ describe("証憑の追加と連続入力（T023）", () => {
     );
   });
 
+  it("値を保存して未入力がなくなれば、追加の結果の「未入力の項目があります」も消える", async () => {
+    let current = receiptDetail(EMPTY);
+    mockApi({
+      [`POST ${LIST}`]: () => ok({ receipt: current }, 201),
+      [`GET ${DETAIL}`]: () => ok({ receipt: current }),
+      [`PATCH ${DETAIL}`]: ({ body }) => {
+        current = receiptDetail({ ...EMPTY, ...(body as object), version: 2, warnings: [] });
+        return ok({ receipt: current });
+      },
+    });
+    renderNew();
+    await addFiles(["one.jpg"]);
+    const results = await screen.findByRole("list", { name: "追加の結果" });
+    expect(await within(results).findByText("未入力の項目があります")).toBeInTheDocument();
+    const form = await screen.findByRole("form", { name: "証憑の値" });
+    await userEvent.type(within(form).getByLabelText("取引年月日"), "2026-10-20");
+    await userEvent.type(within(form).getByLabelText("金額"), "1000");
+    await userEvent.type(within(form).getByLabelText("取引先"), "合成店");
+    await userEvent.click(screen.getByRole("button", { name: "保存" }));
+    await screen.findByText("保存しました。");
+    await waitFor(() =>
+      expect(within(results).queryByText("未入力の項目があります")).not.toBeInTheDocument(),
+    );
+  });
+
   it("追加した証憑の値の入力から、一覧に戻らず仕訳に結びつけられる", async () => {
     mockApi({
       [`POST ${LIST}`]: () => ok({ receipt: receiptDetail(EMPTY) }, 201),

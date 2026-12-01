@@ -169,9 +169,7 @@ export function ReceiptUpload({ entityId }: { entityId: string }) {
                 {result.receipt ? (
                   <>
                     <p>追加しました。</p>
-                    {result.receipt.warnings.map((warning) => (
-                      <p key={warning.code}>{warningText(warning)}</p>
-                    ))}
+                    <ReceiptWarnings entityId={entityId} initial={result.receipt} />
                     <Link
                       to="/e/$entityId/receipts/$receiptId"
                       params={{ entityId, receiptId: result.receipt.id }}
@@ -222,6 +220,19 @@ export function ReceiptUpload({ entityId }: { entityId: string }) {
       )}
     </div>
   );
+}
+
+/**
+ * 追加の結果の警告。追加した時点の値ではなく、詳細のキャッシュの最新（値の保存で置き換わる）を示す。
+ * 自分では読み込まない（読み込みは値の入力の側が行う）
+ */
+function ReceiptWarnings({ entityId, initial }: { entityId: string; initial: ReceiptDetail }) {
+  const { data } = useQuery({
+    ...receiptQuery(entityId, initial.id),
+    initialData: initial,
+    enabled: false,
+  });
+  return data.warnings.map((warning) => <p key={warning.code}>{warningText(warning)}</p>);
 }
 
 function ReceiptEntry({
