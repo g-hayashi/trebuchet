@@ -1,4 +1,4 @@
-import type { ComponentProps } from "react";
+import { type ComponentProps, useMemo } from "react";
 import { Combobox } from "@/components/ui/combobox";
 import { matchesAccount } from "@/lib/account-search";
 import type { Account } from "./api";
@@ -25,12 +25,17 @@ export function AccountCombobox({
   ComboboxProps,
   "options" | "value" | "onChange" | "match" | "getKey" | "getLabel" | "emptyMessage"
 >) {
-  const options = accounts.filter((a) => a.isActive || keep?.has(a.id));
+  // keep は呼び出し側で安定させる（描画のたびに新しい Set を渡すと、この計算が毎回走る）
+  const options = useMemo(
+    () => accounts.filter((a) => a.isActive || keep?.has(a.id)),
+    [accounts, keep],
+  );
+  const selected = useMemo(() => accounts.find((a) => a.id === value) ?? null, [accounts, value]);
   return (
     <Combobox
       {...inputProps}
       options={options}
-      value={accounts.find((a) => a.id === value) ?? null}
+      value={selected}
       onChange={(account) => onChange(account?.id ?? "")}
       match={matchesAccount}
       getKey={(a) => a.id}

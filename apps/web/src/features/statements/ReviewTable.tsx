@@ -456,6 +456,12 @@ const StatementRow = memo(function StatementRow({
   const proposal = proposalOf(s);
   const index = counterIndexOf(s, statementAccount);
   const counter = index === undefined ? undefined : c?.draft?.lines[index];
+  // 描画のたびに新しい Set を作らない（AccountCombobox の候補の計算を ID が変わるまで使い回す）
+  const counterAccountId = counter?.accountId;
+  const keepCounter = useMemo(
+    () => new Set(counterAccountId === undefined ? [] : [counterAccountId]),
+    [counterAccountId],
+  );
   const low =
     threshold !== undefined &&
     proposal === "draft" &&
@@ -492,7 +498,7 @@ const StatementRow = memo(function StatementRow({
               aria-label={`${s.content} の相手の科目`}
               placeholder="コード・名前で検索"
               accounts={accounts}
-              keep={new Set([counter.accountId])}
+              keep={keepCounter}
               value={edit?.accountId ?? counter.accountId}
               disabled={busy}
               onChange={(accountId) => {
