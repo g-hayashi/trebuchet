@@ -1,3 +1,4 @@
+import { type AnyRoute, createRootRoute, createRoute } from "@tanstack/react-router";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { RECEIPT_MAX_BYTES, type ReceiptDetail } from "@trebuchet/schema";
@@ -9,7 +10,7 @@ import { Route as NewRoute } from "@/routes/e/$entityId/receipts/new";
 import { Route as EntitiesRoute } from "@/routes/index";
 import { type ApiCall, apiError, formFields, mockApi, ok } from "../mock-api";
 import { RECEIPT_ID, receiptDetail, receiptReading } from "../receipts-fixtures";
-import { renderRoute } from "../render-route";
+import { renderRoute, renderTree } from "../render-route";
 
 // T017b: 理由なしで未入力の値を埋める（H: §2 の PATCH。US2 シナリオ 3、D1）
 
@@ -200,6 +201,87 @@ describe("証憑の追加と連続入力（T023）", () => {
     }
     await userEvent.click(within(link).getByRole("button", { name: "仕訳に結びつける" }));
     expect(await screen.findByRole("dialog")).toBeInTheDocument();
+  });
+
+  describe("追加の画面から「この証憑から仕訳を作る」", () => {
+    /** 追加の画面と、移り先の仕訳の入力（中身は持たない）だけの木 */
+    function renderNewWithJournal() {
+      const rootRoute = createRootRoute();
+      const journalRoute = createRoute({
+        getParentRoute: () => rootRoute,
+        path: "/e/$entityId/journals/new",
+      });
+      rootRoute.addChildren([
+        NewRoute.update({
+          id: "/e/$entityId/receipts/new",
+          path: "/e/$entityId/receipts/new",
+          getParentRoute: () => rootRoute,
+        } as Parameters<AnyRoute["update"]>[0]),
+        journalRoute,
+      ]);
+      return renderTree(rootRoute, "/e/e1/receipts/new");
+    }
+    const patchCalls = (calls: ApiCall[]) => calls.filter((c) => c.method === "PATCH");
+
+    it("未保存の金額を保存（PATCH）してから、仕訳の入力へ移る", async () => {
+      let current = receiptDetail(EMPTY);
+      const calls = mockApi({
+        [`POST ${LIST}`]: () => ok({ receipt: current }, 201),
+        [`GET ${DETAIL}`]: () => ok({ receipt: current }),
+        [`PATCH ${DETAIL}`]: ({ body }) => {
+          current = receiptDetail({ ...EMPTY, ...(body as object), version: 2, warnings: [] });
+          return ok({ receipt: current });
+        },
+      });
+      const { router, queryClient } = renderNewWithJournal();
+      await addFiles(["one.jpg"]);
+      const entry = await screen.findByRole("region", { name: "追加した証憑の値" });
+      const form = await within(entry).findByRole("form", { name: "証憑の値" });
+      await userEvent.type(within(form).getByLabelText("金額"), "1100");
+      await userEvent.click(within(entry).getByRole("button", { name: "この証憑から仕訳を作る" }));
+
+      await waitFor(() => expect(router.state.location.pathname).toBe("/e/e1/journals/new"));
+      expect(router.state.location.search).toEqual({ receiptId: RECEIPT_ID });
+      expect(patchCalls(calls).map((c) => c.body)).toEqual([{ version: 1, amount: 1100 }]);
+      // 仕訳の入力が使う詳細のキャッシュは、保存した値に置き換わっている
+      expect(queryClient.getQueryData(receiptKeys.detail("e1", RECEIPT_ID))).toMatchObject({
+        amount: 1100,
+      });
+    });
+
+    it("変更がなければ PATCH を送らずに移る", async () => {
+      const calls = mockApi({
+        [`POST ${LIST}`]: () => ok({ receipt: receiptDetail(EMPTY) }, 201),
+        [`GET ${DETAIL}`]: () => ok({ receipt: receiptDetail(EMPTY) }),
+      });
+      const { router } = renderNewWithJournal();
+      await addFiles(["one.jpg"]);
+      const entry = await screen.findByRole("region", { name: "追加した証憑の値" });
+      await within(entry).findByRole("form", { name: "証憑の値" });
+      await userEvent.click(within(entry).getByRole("button", { name: "この証憑から仕訳を作る" }));
+      await waitFor(() => expect(router.state.location.pathname).toBe("/e/e1/journals/new"));
+      expect(patchCalls(calls)).toHaveLength(0);
+    });
+
+    it("保存が失敗したら移らず、エラーを示す", async () => {
+      const calls = mockApi({
+        [`POST ${LIST}`]: () => ok({ receipt: receiptDetail(EMPTY) }, 201),
+        [`GET ${DETAIL}`]: () => ok({ receipt: receiptDetail(EMPTY) }),
+        [`PATCH ${DETAIL}`]: () => apiError(500, "RECEIPT_FILE_UNREADABLE", "保存できませんでした"),
+      });
+      const { router } = renderNewWithJournal();
+      await addFiles(["one.jpg"]);
+      const entry = await screen.findByRole("region", { name: "追加した証憑の値" });
+      const form = await within(entry).findByRole("form", { name: "証憑の値" });
+      await userEvent.type(within(form).getByLabelText("金額"), "1100");
+      await userEvent.click(within(entry).getByRole("button", { name: "この証憑から仕訳を作る" }));
+      expect(await within(entry).findByRole("alert")).toHaveTextContent(
+        "証憑のファイルを読み出せません",
+      );
+      expect(patchCalls(calls)).toHaveLength(1);
+      expect(router.state.location.pathname).toBe("/e/e1/receipts/new");
+      expect(within(form).getByLabelText("金額")).toHaveValue("1100");
+    });
   });
 
   it.each([

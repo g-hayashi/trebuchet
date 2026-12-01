@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
 import { RECEIPT_MAX_BYTES, type ReceiptCategory, type ReceiptDetail } from "@trebuchet/schema";
 import { type FormEvent, useId, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -251,6 +251,16 @@ function ReceiptEntry({
   const [actions, setActions] = useState<HTMLDivElement | null>(null);
   // 入力欄にいま入っている値（仕訳の候補を探す基準）
   const [values, setValues] = useState<ReceiptValues>();
+  // 「この証憑から仕訳を作る」は値のフォームを保存してから仕訳の入力へ移る
+  const formId = useId();
+  const navigate = useNavigate();
+  // 保存した値は詳細のキャッシュに置き換わった後なので、仕訳の入力はその値を初期値に使う
+  const createJournal = () =>
+    void navigate({
+      to: "/e/$entityId/journals/new",
+      params: { entityId },
+      search: { receiptId: receipt.id },
+    });
   return (
     <section aria-label="追加した証憑の値" className="grid gap-4">
       <h2 className="text-lg font-semibold">値を入力</h2>
@@ -262,13 +272,20 @@ function ReceiptEntry({
             entityId={entityId}
             receipt={receipt}
             reading={usable}
+            formId={formId}
             onNext={onNext}
+            onCreateJournal={createJournal}
             onValuesChange={setValues}
             actionsTarget={actions}
           />
           <ReceiptReadingNote entityId={entityId} receipt={receipt} />
           {/* 追加した時点で証憑は保存済みなので、一覧に戻らずここで結びつけられる */}
-          <ReceiptLinkSection entityId={entityId} receipt={receipt} target={values} />
+          <ReceiptLinkSection
+            entityId={entityId}
+            receipt={receipt}
+            target={values}
+            formId={formId}
+          />
           <div ref={setActions} />
         </div>
       </div>

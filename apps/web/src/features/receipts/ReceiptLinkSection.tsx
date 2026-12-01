@@ -20,9 +20,15 @@ export function ReceiptLinkSection({
   entityId,
   receipt,
   target,
+  formId,
 }: {
   entityId: string;
   receipt: ReceiptDetail;
+  /**
+   * 証憑の値のフォーム（`ReceiptFieldsForm`）の id。あれば「この証憑から仕訳を作る」はそのフォームを
+   * 送って保存してから移る。なければ（フォームのない呼び出し元）そのまま仕訳の入力へ移るリンク
+   */
+  formId?: string | undefined;
   /** 値の入力欄にいま入っている値（未保存を含む）。仕訳の候補を探す基準にする */
   target?: ReceiptValues | undefined;
 }) {
@@ -64,16 +70,22 @@ export function ReceiptLinkSection({
               <Button variant="outline" onClick={() => setLinking(true)}>
                 {linkState === "linked" ? "付け替える" : "仕訳に結びつける"}
               </Button>
-              {linkState !== "linked" && (
-                <Link
-                  to="/e/$entityId/journals/new"
-                  params={{ entityId }}
-                  search={{ receiptId: receipt.id }}
-                  className={linkClass}
-                >
-                  この証憑から仕訳を作る
-                </Link>
-              )}
+              {linkState !== "linked" &&
+                (formId === undefined ? (
+                  <Link
+                    to="/e/$entityId/journals/new"
+                    params={{ entityId }}
+                    search={{ receiptId: receipt.id }}
+                    className={linkClass}
+                  >
+                    この証憑から仕訳を作る
+                  </Link>
+                ) : (
+                  // 値のフォームを先に保存してから仕訳の入力へ移る（移るのはフォームの onCreateJournal）
+                  <button type="submit" form={formId} value="journal" className={linkClass}>
+                    この証憑から仕訳を作る
+                  </button>
+                ))}
               {linkState !== "none" && (
                 <Button variant="outline" onClick={() => setUnlinking(true)}>
                   結びつきを解除

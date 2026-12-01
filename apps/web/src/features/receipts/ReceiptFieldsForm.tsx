@@ -38,7 +38,9 @@ export function ReceiptFieldsForm({
   entityId,
   receipt,
   reading,
+  formId: formIdProp,
   onNext,
+  onCreateJournal,
   onValuesChange,
   actionsTarget,
 }: {
@@ -46,7 +48,14 @@ export function ReceiptFieldsForm({
   receipt: ReceiptDetail;
   /** 入力欄の初期値にする AI の候補（成功した読み取り。010 US4）。入力済みの欄は上書きしない */
   reading?: ReceiptReadingView | undefined;
+  /** この form の id。form の外のボタンが `form` 属性で送るときに親が渡す（なければ自動） */
+  formId?: string | undefined;
   onNext?: (() => void) | undefined;
+  /**
+   * `value="journal"` のボタン（「この証憑から仕訳を作る」）で送ったとき、保存が成功した後
+   * （変更がなければ送らずにすぐ）に呼ぶ。保存が失敗したら呼ばない
+   */
+  onCreateJournal?: (() => void) | undefined;
   /**
    * 入力欄の値が変わったときの通知（保存前を含む。仕訳の候補を探す基準に使う）。
    * 空欄は null、金額は解釈できたときだけ数値
@@ -59,7 +68,7 @@ export function ReceiptFieldsForm({
   actionsTarget?: HTMLElement | null | undefined;
 }) {
   const id = useId();
-  const formId = `${id}-form`;
+  const formId = formIdProp ?? `${id}-form`;
   const [values, setValues] = useState<Values>(() => valuesOf(receipt));
   // AI の候補を入れた欄（未保存）。直す・保存すると外れる
   const [suggested, setSuggested] = useState<ReadonlySet<keyof Values>>(new Set());
@@ -104,7 +113,12 @@ export function ReceiptFieldsForm({
   const [message, setMessage] = useState<"saved" | "unchanged" | undefined>();
   // 理由を求められた入力（server が REASON_REQUIRED を返したとき）
   const [correction, setCorrection] = useState<ReceiptUpdateInput | undefined>();
-  const nextAfterSave = useRef(false);
+  // 保存の後の動き。送ったボタンの value で決める（なければ保存だけ）
+  const afterSave = useRef<"next" | "journal" | undefined>(undefined);
+  const proceed = () => {
+    if (afterSave.current === "next") onNext?.();
+    else if (afterSave.current === "journal") onCreateJournal?.();
+  };
 
   // 保存したら詳細を置き換え、一覧・検索の結果にも反映する
   const mutation = useReceiptWrite(
@@ -117,9 +131,7 @@ export function ReceiptFieldsForm({
         setSuggested(new Set());
         setMessage("saved");
       },
-      onInvalidated: () => {
-        if (nextAfterSave.current) onNext?.();
-      },
+      onInvalidated: proceed,
     },
   );
 
@@ -141,8 +153,8 @@ export function ReceiptFieldsForm({
   const submit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (mutation.isPending) return;
-    nextAfterSave.current =
-      (e.nativeEvent as SubmitEvent).submitter?.getAttribute("value") === "next";
+    const action = (e.nativeEvent as SubmitEvent).submitter?.getAttribute("value");
+    afterSave.current = action === "next" || action === "journal" ? action : undefined;
     mutation.reset();
     setMessage(undefined);
     const input: ReceiptUpdateInput = { version: receipt.version };
@@ -164,7 +176,7 @@ export function ReceiptFieldsForm({
 
     if (Object.keys(input).length === 1) {
       setMessage("unchanged");
-      if (nextAfterSave.current) onNext?.();
+      proceed();
       return;
     }
     // 理由が要るか（訂正か）は server が決める。422 REASON_REQUIRED を受けたら理由を求める

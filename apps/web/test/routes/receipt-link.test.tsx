@@ -1,3 +1,4 @@
+import { type AnyRoute, createRootRoute } from "@tanstack/react-router";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReceiptDetail, ReceiptSummary } from "@trebuchet/schema";
@@ -13,7 +14,7 @@ import { pickAccount } from "../account-combobox";
 import { account, ENTITY, uuid } from "../fixtures";
 import { type ApiCall, apiError, mockApi, ok } from "../mock-api";
 import { RECEIPT_ID, receiptDetail, receiptReading, receiptSummary } from "../receipts-fixtures";
-import { renderRoute } from "../render-route";
+import { renderRoute, renderTree } from "../render-route";
 
 // T023: 仕訳との結びつき（link・unlink・証憑から仕訳を作る）と、仕訳の一覧・詳細の証憑（H: §3・§4・§8）
 
@@ -797,6 +798,7 @@ type JournalBody = {
 function mockNewJournalApi(
   post: (call: ApiCall) => ReturnType<typeof ok>,
   detail = receiptDetail(),
+  extra: Parameters<typeof mockApi>[0] = {},
 ) {
   return mockApi({
     [`GET ${RECEIPT}`]: () => ok({ receipt: detail }),
@@ -819,6 +821,7 @@ function mockNewJournalApi(
     [`GET ${ENTITY}/accounts/${supplies.id}/sub-accounts`]: () => ok({ subAccounts: [] }),
     [`GET ${ENTITY}/accounts/${bank.id}/sub-accounts`]: () => ok({ subAccounts: [] }),
     [`POST ${RECEIPT}/journal`]: post,
+    ...extra,
   });
 }
 
@@ -829,11 +832,120 @@ const renderNewFromReceipt = () =>
   });
 
 describe("証憑から仕訳を作る", () => {
-  it("詳細に入口を示し、証憑の ID を付けて仕訳の入力を開く", async () => {
+  it("詳細に入口を示す。値のフォームを送る submit のボタンで、画面の主のボタンにはしない", async () => {
     linkApi({});
     renderReceipt();
-    const entry = await screen.findByRole("link", { name: "この証憑から仕訳を作る" });
-    expect(entry).toHaveAttribute("href", `/e/e1/journals/new?receiptId=${RECEIPT_ID}`);
+    const entry = await screen.findByRole("button", { name: "この証憑から仕訳を作る" });
+    expect(entry).toHaveAttribute("type", "submit");
+    expect(entry).toHaveAttribute("value", "journal");
+    expect(entry.getAttribute("form")).toBe(
+      screen.getByRole("form", { name: "証憑の値" }).getAttribute("id"),
+    );
+    expect(screen.queryByRole("link", { name: "この証憑から仕訳を作る" })).not.toBeInTheDocument();
+  });
+
+  describe("未保存の値を保存してから仕訳の入力へ移る", () => {
+    const EMPTY_VALUES = { amount: null, transactionDate: null, partnerName: null };
+
+    /** 証憑の詳細と仕訳の入力の両方の画面を持つ木。証憑の値の保存（PATCH）を受けて詳細を更新する */
+    function renderDetailToJournal(
+      patch: (call: ApiCall, current: ReceiptDetail) => ReturnType<typeof ok>,
+      initial: Partial<ReceiptDetail> = EMPTY_VALUES,
+    ) {
+      let current = receiptDetail(initial);
+      const calls = mockNewJournalApi(() => ok({}), current, {
+        [`GET ${RECEIPT}`]: () => ok({ receipt: current }),
+        [`PATCH ${RECEIPT}`]: (call) => {
+          const reply = patch(call, current);
+          if (reply.status === 200) {
+            current = (reply.body as { receipt: ReceiptDetail }).receipt;
+          }
+          return reply;
+        },
+      });
+      const rootRoute = createRootRoute();
+      rootRoute.addChildren([
+        ReceiptRoute.update({
+          id: "/e/$entityId/receipts/$receiptId",
+          path: "/e/$entityId/receipts/$receiptId",
+          getParentRoute: () => rootRoute,
+        } as Parameters<AnyRoute["update"]>[0]),
+        NewJournalRoute.update({
+          id: "/e/$entityId/journals/new",
+          path: "/e/$entityId/journals/new",
+          getParentRoute: () => rootRoute,
+        } as Parameters<AnyRoute["update"]>[0]),
+      ]);
+      return { calls, ...renderTree(rootRoute, `/e/e1/receipts/${RECEIPT_ID}`) };
+    }
+    const patches = (calls: ApiCall[]) => calls.filter((c) => c.method === "PATCH");
+    const applyPatch = (call: ApiCall, current: ReceiptDetail) =>
+      ok({
+        receipt: { ...current, ...(call.body as object), version: current.version + 1 },
+      });
+
+    it("未保存の金額を保存（PATCH）してから移り、仕訳の入力の初期値に金額が入る", async () => {
+      const { calls, router } = renderDetailToJournal(applyPatch);
+      const form = await screen.findByRole("form", { name: "証憑の値" });
+      const u = userEvent.setup();
+      await u.type(within(form).getByLabelText("金額"), "1100");
+      await u.click(screen.getByRole("button", { name: "この証憑から仕訳を作る" }));
+
+      expect(await screen.findByLabelText("1行目の金額")).toHaveValue("1100");
+      expect(patches(calls).map((c) => c.body)).toEqual([{ version: 1, amount: 1100 }]);
+      expect(router.state.location.pathname).toBe("/e/e1/journals/new");
+      expect(router.state.location.search).toEqual({ receiptId: RECEIPT_ID });
+    });
+
+    it("変更がなければ PATCH を送らずに移る", async () => {
+      const { calls, router } = renderDetailToJournal(applyPatch, {});
+      await screen.findByRole("form", { name: "証憑の値" });
+      await userEvent.click(await screen.findByRole("button", { name: "この証憑から仕訳を作る" }));
+
+      expect(await screen.findByLabelText("1行目の金額")).toHaveValue("1100");
+      expect(patches(calls)).toHaveLength(0);
+      expect(router.state.location.pathname).toBe("/e/e1/journals/new");
+    });
+
+    it("保存が失敗したら移らず、エラーを示して入力を残す", async () => {
+      const { calls, router } = renderDetailToJournal(() =>
+        apiError(500, "RECEIPT_FILE_UNREADABLE", "保存できませんでした"),
+      );
+      const form = await screen.findByRole("form", { name: "証憑の値" });
+      const u = userEvent.setup();
+      await u.type(within(form).getByLabelText("金額"), "1100");
+      await u.click(screen.getByRole("button", { name: "この証憑から仕訳を作る" }));
+
+      expect(await screen.findByRole("alert")).toHaveTextContent("証憑のファイルを読み出せません");
+      expect(patches(calls)).toHaveLength(1);
+      expect(router.state.location.pathname).toBe(`/e/e1/receipts/${RECEIPT_ID}`);
+      expect(within(form).getByLabelText("金額")).toHaveValue("1100");
+    });
+
+    it("入力済みの値を変えて 422 REASON_REQUIRED なら理由を求め、確定して保存できたら移る", async () => {
+      const { calls, router } = renderDetailToJournal((call, current) => {
+        const { reason } = call.body as { reason?: string };
+        return reason === undefined
+          ? apiError(422, "REASON_REQUIRED", "入力済みの値を変えるときは理由が必要です")
+          : applyPatch(call, current);
+      }, {});
+      const form = await screen.findByRole("form", { name: "証憑の値" });
+      const u = userEvent.setup();
+      await u.clear(within(form).getByLabelText("金額"));
+      await u.type(within(form).getByLabelText("金額"), "2000");
+      await u.click(screen.getByRole("button", { name: "この証憑から仕訳を作る" }));
+
+      const dialog = await screen.findByRole("dialog");
+      expect(router.state.location.pathname).toBe(`/e/e1/receipts/${RECEIPT_ID}`);
+      await u.type(within(dialog).getByLabelText("理由"), "金額の誤り");
+      await u.click(within(dialog).getByRole("button", { name: "訂正を確定" }));
+
+      expect(await screen.findByLabelText("1行目の金額")).toHaveValue("2000");
+      expect(patches(calls).map((c) => c.body)).toEqual([
+        { version: 1, amount: 2000 },
+        { version: 1, amount: 2000, reason: "金額の誤り" },
+      ]);
+    });
   });
 
   it("取引年月日・金額・取引先を初期値にして、証憑の journal API へ送り、仕訳と証憑を読み直す", async () => {

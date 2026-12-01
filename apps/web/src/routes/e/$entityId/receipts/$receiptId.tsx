@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import type { ReceiptDetail } from "@trebuchet/schema";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useId, useState } from "react";
 import { Loading } from "@/components/loading";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ApiErrorMessage } from "@/components/ui/form-error";
@@ -52,6 +52,16 @@ function ReceiptBody({ entityId, receipt }: { entityId: string; receipt: Receipt
   const { usable } = useReceiptReading(receipt);
   // 入力欄にいま入っている値（仕訳の候補を探す基準）
   const [values, setValues] = useState<ReceiptValues>();
+  // 「この証憑から仕訳を作る」は値のフォームを保存してから仕訳の入力へ移る
+  const formId = useId();
+  const navigate = useNavigate();
+  // 保存した値は詳細のキャッシュに置き換わった後なので、仕訳の入力はその値を初期値に使う
+  const createJournal = () =>
+    void navigate({
+      to: "/e/$entityId/journals/new",
+      params: { entityId },
+      search: { receiptId: receipt.id },
+    });
   return (
     <>
       {receipt.deleted && (
@@ -89,13 +99,20 @@ function ReceiptBody({ entityId, receipt }: { entityId: string; receipt: Receipt
                   entityId={entityId}
                   receipt={receipt}
                   reading={usable}
+                  formId={formId}
+                  onCreateJournal={createJournal}
                   onValuesChange={setValues}
                 />
               )}
             </CardContent>
           </Card>
           <ReceiptReadingNote entityId={entityId} receipt={receipt} />
-          <ReceiptLinkSection entityId={entityId} receipt={receipt} target={values} />
+          <ReceiptLinkSection
+            entityId={entityId}
+            receipt={receipt}
+            target={values}
+            formId={receipt.deleted ? undefined : formId}
+          />
         </div>
       </div>
       <div className="grid gap-4">
