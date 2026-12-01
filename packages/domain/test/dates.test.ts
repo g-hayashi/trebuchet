@@ -13,6 +13,7 @@ import {
   monthEnd,
   monthIndex,
   monthOfDate,
+  normalizeDateText,
 } from "../src/dates.ts";
 
 // R8、INV-35 の予定日、US3 Acceptance 1・3
@@ -203,6 +204,98 @@ describe("addBusinessDays（010/R2）", () => {
             if (w !== 0 && w !== 6) weekdays++;
           }
           expect(weekdays).toBe(n);
+        },
+      ),
+    );
+  });
+});
+
+describe("normalizeDateText（和暦・西暦の表記を YYYY-MM-DD にする。010）", () => {
+  it("西暦の表記", () => {
+    for (const text of [
+      "2026-11-06",
+      "2026/11/6",
+      "2026.11.6",
+      "2026年11月6日",
+      "２０２６年１１月６日",
+      " 2026 / 11 / 06 ",
+    ]) {
+      expect(normalizeDateText(text)).toBe("2026-11-06");
+    }
+  });
+
+  it("令和・平成の表記（全角・英字・空白・元年を許す）", () => {
+    expect(normalizeDateText("令和8年11月6日")).toBe("2026-11-06");
+    expect(normalizeDateText("令和 8 年 11 月 6 日")).toBe("2026-11-06");
+    expect(normalizeDateText("令和８年１１月６日")).toBe("2026-11-06");
+    expect(normalizeDateText("R8.11.6")).toBe("2026-11-06");
+    expect(normalizeDateText("R8/11/6")).toBe("2026-11-06");
+    expect(normalizeDateText("Ｒ８．１１．６")).toBe("2026-11-06");
+    expect(normalizeDateText("r8.11.6")).toBe("2026-11-06");
+    expect(normalizeDateText("令和元年5月1日")).toBe("2019-05-01");
+    expect(normalizeDateText("R1.12.31")).toBe("2019-12-31");
+    expect(normalizeDateText("平成31年4月30日")).toBe("2019-04-30");
+    expect(normalizeDateText("H31.4.30")).toBe("2019-04-30");
+    expect(normalizeDateText("平成元年1月8日")).toBe("1989-01-08");
+    expect(normalizeDateText("平成30年12月1日")).toBe("2018-12-01");
+  });
+
+  it("元号の範囲外・存在しない日付・読めない文字列は null", () => {
+    for (const text of [
+      "令和元年4月30日", // 平成 31 年
+      "R1.4.30",
+      "平成31年5月1日", // 令和元年
+      "H31.5.1",
+      "平成元年1月7日", // 昭和 64 年
+      "令和0年1月1日",
+      "令和8年2月30日",
+      "2026-02-30",
+      "2026年13月1日",
+      "令和8年",
+      "令和元年",
+      "2026-11",
+      "11月6日",
+      "昭和60年1月1日",
+      "",
+      "不明",
+    ]) {
+      expect(normalizeDateText(text)).toBeNull();
+    }
+  });
+
+  it("YYYY-MM-DD の日付は令和・平成の表記にしても同じ日付に戻る（性質）", () => {
+    const pad2 = (n: number) => n.toString().padStart(2, "0");
+    const toFullWidth = (s: string) =>
+      s.replace(/[0-9]/g, (c) => String.fromCharCode(c.charCodeAt(0) + 0xfee0));
+    fc.assert(
+      fc.property(
+        fc.integer({ min: 0, max: 30_000 }),
+        fc.constantFrom("kanji", "kanjiFull", "dot", "slash"),
+        (offset, style) => {
+          const date = addDays("2019-05-01", offset);
+          const [y, m, d] = date.split("-").map(Number) as [number, number, number];
+          const year = y - 2018;
+          const text =
+            style === "kanji"
+              ? `令和${year === 1 ? "元" : year}年${m}月${d}日`
+              : style === "kanjiFull"
+                ? toFullWidth(`令和${year}年${pad2(m)}月${pad2(d)}日`)
+                : style === "dot"
+                  ? `R${year}.${m}.${d}`
+                  : `R${year}/${pad2(m)}/${pad2(d)}`;
+          expect(normalizeDateText(text)).toBe(date);
+        },
+      ),
+    );
+    fc.assert(
+      fc.property(
+        fc.integer({ min: 0, max: daysBetween("1989-01-08", "2019-04-30") }),
+        (offset) => {
+          const date = addDays("1989-01-08", offset); // 〜 2019-04-30
+          const [y, m, d] = date.split("-").map(Number) as [number, number, number];
+          expect(normalizeDateText(`平成${y - 1988}年${m}月${d}日`)).toBe(date);
+          expect(normalizeDateText(`H${y - 1988}.${m}.${d}`)).toBe(date);
+          expect(normalizeDateText(`${y}/${m}/${d}`)).toBe(date);
         },
       ),
     );

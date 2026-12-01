@@ -135,3 +135,39 @@ export function dateInMonth(month: string, day: number): string {
 export function monthEnd(month: string): string {
   return dateInMonth(month, 31);
 }
+
+// --- 和暦・西暦の日付の文字列 ---
+
+/** 元号。`first`〜`last` が元号の期間（西暦の日付）、`base` は元年の西暦 */
+const ERAS = [
+  { names: ["令和", "R"], base: 2019, first: "2019-05-01", last: "9999-12-31" },
+  { names: ["平成", "H"], base: 1989, first: "1989-01-08", last: "2019-04-30" },
+] as const;
+
+const WESTERN_DATE_TEXT_RE = /^(\d{4})[-/.年](\d{1,2})[-/.月](\d{1,2})日?$/;
+const ERA_DATE_TEXT_RE = /^(令和|平成|R|H)(元|\d{1,2})[-/.年](\d{1,2})[-/.月](\d{1,2})日?$/i;
+
+/**
+ * 証憑に書かれた日付の表記を `YYYY-MM-DD` にする。西暦（`2026-11-06`・`2026/11/6`・`2026.11.6`・
+ * `2026年11月6日`）と令和・平成（`令和8年11月6日`・`令和元年5月1日`・`R8.11.6`・`H31.4.30`）を読む。
+ * 全角の数字・英字と空白は許す。元号の期間の外（令和元年 4/30、平成 31 年 5/1 など）、存在しない日付、
+ * 年・月・日がそろわない表記は null（推測しない。010/FR-016）
+ */
+export function normalizeDateText(text: string): string | null {
+  const s = text.normalize("NFKC").replace(/\s+/g, "");
+  const western = WESTERN_DATE_TEXT_RE.exec(s);
+  if (western !== null) {
+    const date = `${pad(Number(western[1]), 4)}-${pad(Number(western[2]))}-${pad(Number(western[3]))}`;
+    return isValidDate(date) ? date : null;
+  }
+  const era = ERA_DATE_TEXT_RE.exec(s);
+  if (era === null) return null;
+  const name = era[1]?.toUpperCase();
+  const def = ERAS.find((e) => e.names.some((n) => n === name));
+  const yearText = era[2];
+  if (def === undefined || yearText === undefined) return null;
+  const eraYear = yearText === "元" ? 1 : Number(yearText);
+  if (eraYear < 1) return null;
+  const date = `${pad(def.base + eraYear - 1, 4)}-${pad(Number(era[3]))}-${pad(Number(era[4]))}`;
+  return isValidDate(date) && date >= def.first && date <= def.last ? date : null;
+}

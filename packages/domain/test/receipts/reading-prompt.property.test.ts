@@ -138,6 +138,12 @@ describe("INV-66: buildReceiptReadingRequest", () => {
     expect(properties.taxCategory?.enum).toEqual(["PURCHASE_10", null]);
   });
 
+  it("取引年月日は証憑の表記のまま出させる（和暦を西暦に換算させない）", () => {
+    expect(RECEIPT_READING_SYSTEM_PROMPT).not.toContain('"transactionDate": "YYYY-MM-DD"');
+    expect(RECEIPT_READING_SYSTEM_PROMPT).toContain("西暦に換算しない");
+    expect(RECEIPT_READING_SYSTEM_PROMPT).toContain("令和8年11月6日 / R8.11.6 / 2026/11/06");
+  });
+
   it("画像の長辺の上限は 2,048 画素", () => {
     expect(RECEIPT_AI_MAX_PX).toBe(2048);
   });
