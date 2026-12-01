@@ -40,18 +40,31 @@ export type LinkTarget = {
   usesReceivedDate: boolean;
 };
 
+/** 4 桁の年の、実在する日の YYYY-MM-DD か（type=date は 5 桁以上の年も入る） */
+function isIsoDate(value: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const time = Date.parse(`${value}T00:00:00Z`);
+  return !Number.isNaN(time) && new Date(time).toISOString().slice(0, 10) === value;
+}
+
 export function resolveLinkTarget(
   receipt: ReceiptValues & { receivedAt: string },
   values?: ReceiptValues | undefined,
 ): LinkTarget {
   const { transactionDate, amount, partnerName } = values ?? receipt;
+  // 入力中の値が日付として正しくなければ受領日を使う（日付の計算で落ちないように）
+  const date = transactionDate !== null && isIsoDate(transactionDate) ? transactionDate : null;
   return {
-    date: transactionDate ?? tokyoDate(receipt.receivedAt),
+    date: date ?? tokyoDate(receipt.receivedAt),
     amount,
     partnerName,
-    usesReceivedDate: transactionDate === null,
+    usesReceivedDate: date === null,
   };
 }
+
+/** 仕訳の借方合計 */
+export const debitTotal = (journal: { lines: readonly { side: string; amount: number }[] }) =>
+  journal.lines.reduce((sum, l) => (l.side === "debit" ? sum + l.amount : sum), 0);
 
 /** 候補（server の `JournalCandidate` と同じ形） */
 export type JournalCandidate = {
@@ -89,7 +102,7 @@ export function buildJournalCandidates(
     if (j.status !== "active") continue;
     const daysDiff = Math.abs(daysBetween(target.date, j.date));
     if (daysDiff > CANDIDATE_WINDOW_DAYS) continue;
-    const total = j.lines.reduce((sum, l) => (l.side === "debit" ? sum + l.amount : sum), 0);
+    const total = debitTotal(j);
     candidates.push({
       journal: { id: j.id, journalNo: j.journalNo, date: j.date, status: j.status },
       total,
@@ -171,13 +184,19 @@ export function describeJournal(
 /** 空白（全角を含む）・全角半角・大文字小文字をそろえる */
 const squash = (value: string) => normalizeForSearch(value).replace(/\s+/g, "");
 
+/** 部分一致を許す名前の最短の長さ。これより短い方は完全一致だけ（「AB」が「ABCマート」に当たらないように） */
+const PARTIAL_MATCH_MIN_LENGTH = 3;
+
 function partnerMatches(target: string | null, names: readonly string[]): boolean {
   if (target === null) return false;
   const wanted = squash(target);
   if (wanted === "") return false;
   return names.some((name) => {
     const have = squash(name);
-    return have !== "" && (have.includes(wanted) || wanted.includes(have));
+    if (have === "") return false;
+    if (have === wanted) return true;
+    if (Math.min(have.length, wanted.length) < PARTIAL_MATCH_MIN_LENGTH) return false;
+    return have.includes(wanted) || wanted.includes(have);
   });
 }
 

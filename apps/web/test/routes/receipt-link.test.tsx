@@ -471,6 +471,42 @@ describe("結びつけ先の候補の行と提案", () => {
     await waitFor(() => expect(posts(calls, "link")).toHaveLength(1));
   });
 
+  it("前後の仕訳が複数ページあっても nextCursor をたどって全部読み、2 ページ目の金額一致の仕訳を候補に出す", async () => {
+    const [, second] = WINDOW_JOURNALS;
+    const onPage2 = windowJournal(9, "2026-10-21", "2 ページ目", [
+      jline(91, "debit", supplies.id, 1100),
+      jline(92, "credit", bank.id, 1100),
+    ]);
+    const linkedOnPage2 = { ...plainJournal(8, "2026-10-21"), receiptCount: 1 };
+    const calls = linkApi(
+      {},
+      {
+        extra: {
+          ...supportApi(),
+          [`GET ${ENTITY}/journals`]: (call: ApiCall) =>
+            call.query.cursor === "c1"
+              ? ok({ journals: [onPage2, linkedOnPage2], nextCursor: null })
+              : ok({ journals: [second], nextCursor: "c1" }),
+        },
+      },
+    );
+    renderReceipt();
+    const { dialog } = await openDialog();
+    await waitFor(() => {
+      const items = within(dialog).getAllByRole("listitem");
+      expect(items).toHaveLength(2);
+      expect(items[0]).toHaveTextContent("仕訳 No.9");
+      expect(items[0]).toHaveTextContent("金額が一致");
+      expect(items[1]).toHaveTextContent("仕訳 No.5");
+    });
+    // 結びつき済みの判定も 2 ページ目まで効く
+    expect(within(dialog).queryByText(/仕訳 No\.8/)).not.toBeInTheDocument();
+    const windowCalls = calls.filter(
+      (c) => c.method === "GET" && c.path === `${ENTITY}/journals` && c.query.dateFrom,
+    );
+    expect(windowCalls.map((c) => c.query.cursor)).toEqual([undefined, "c1"]);
+  });
+
   it("証憑が結びついた仕訳を外してから上限の件数に絞る（結びつき済みが枠を埋めない）", async () => {
     const [first, second] = WINDOW_JOURNALS;
     // 金額が一致して上位に並ぶ結びつき済みの仕訳が 20 件と、結びついていない仕訳が 1 件
@@ -744,6 +780,25 @@ describe("結びつけ先の基準", () => {
     ).toBeInTheDocument();
   });
 
+  it("入力欄に 5 桁の年が入っても画面は落ちず、受領日の前後で探す", async () => {
+    linkApi(
+      { ...UNSAVED, transactionDate: "2026-11-06", receivedAt: "2026-11-21T01:00:00.000Z" },
+      { extra: rangedApi(journals) },
+    );
+    renderReceipt();
+    const date = await screen.findByLabelText("取引年月日");
+    await waitFor(() => expect(date).toHaveValue("2026-11-06"));
+    fireEvent.change(date, { target: { value: "20261-11-06" } });
+    const { dialog } = await openDialog();
+    await waitFor(() =>
+      expect(within(dialog).getAllByRole("listitem")[0]).toHaveTextContent("仕訳 No.13"),
+    );
+    expect(
+      within(dialog).getByText("取引年月日がないため受領日の前後で探しています"),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("form", { name: "証憑の値" })).toBeInTheDocument();
+  });
+
   it("保存済みの日付を入力欄で空にすると、受領日の前後で探す", async () => {
     linkApi(
       { ...UNSAVED, transactionDate: "2026-11-06", receivedAt: "2026-11-21T01:00:00.000Z" },
@@ -895,6 +950,24 @@ describe("証憑から仕訳を作る", () => {
       expect(patches(calls).map((c) => c.body)).toEqual([{ version: 1, amount: 1100 }]);
       expect(router.state.location.pathname).toBe("/e/e1/journals/new");
       expect(router.state.location.search).toEqual({ receiptId: RECEIPT_ID });
+    });
+
+    it("金額の欄で Enter を押すと、保存だけして移らない（Enter の既定のボタンは保存だけのもの）", async () => {
+      const { calls, router } = renderDetailToJournal(applyPatch);
+      const form = await screen.findByRole("form", { name: "証憑の値" });
+      const defaultButton = Array.from(
+        document.querySelectorAll<HTMLButtonElement>('button[type="submit"]'),
+      ).find((button) => button.form === form);
+      expect(defaultButton).toBeDefined();
+      expect(defaultButton?.hasAttribute("value")).toBe(false);
+      const u = userEvent.setup();
+      await u.type(within(form).getByLabelText("金額"), "1100{enter}");
+
+      await waitFor(() =>
+        expect(patches(calls).map((c) => c.body)).toEqual([{ version: 1, amount: 1100 }]),
+      );
+      expect(await screen.findByText("保存しました。")).toBeInTheDocument();
+      expect(router.state.location.pathname).toBe(`/e/e1/receipts/${RECEIPT_ID}`);
     });
 
     it("変更がなければ PATCH を送らずに移る", async () => {

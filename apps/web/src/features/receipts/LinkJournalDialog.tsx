@@ -25,6 +25,7 @@ import {
   buildJournalCandidates,
   CANDIDATE_VISIBLE_COUNT,
   CANDIDATE_WINDOW_DAYS,
+  debitTotal,
   describeJournal,
   type JournalCandidate,
   type ReceiptValues,
@@ -35,30 +36,27 @@ import { useReceiptReading } from "./reading";
 
 type Pick = { journalId: string; reason?: string };
 
-const debitTotal = (journal: { lines: readonly { side: string; amount: number }[] }) =>
-  journal.lines.filter((l) => l.side === "debit").reduce((sum, l) => sum + l.amount, 0);
+type DialogProps = {
+  entityId: string;
+  receipt: ReceiptDetail;
+  /** 値の入力欄にいま入っている値（未保存を含む）。なければ保存済みの値で探す */
+  target?: ReceiptValues | undefined;
+  onClose: () => void;
+};
 
 /**
  * 証憑を仕訳に結びつけるダイアログ（010/FR-011・013）。取引年月日の前後の候補（010/R6）と、
  * キーワードで探した仕訳を示し、選ぶと link を送る。
  * 結びついた仕訳がある証憑は付け替えなので `replace: true` で送る。理由の要否は web で判断せず、
  * server が 422 `REASON_REQUIRED` を返したら理由の入力を求めて送り直す。
- * 成功したら仕訳・帳票・証憑のクエリを読み直す（`invalidateLedger`）
+ * 成功したら仕訳・帳票・証憑のクエリを読み直す（`invalidateLedger`）。
+ * 中身（読み込みと候補の計算）は開いている間だけ描く。閉じると検索語・展開の状態も捨てる
  */
-export function LinkJournalDialog({
-  entityId,
-  receipt,
-  target,
-  open,
-  onClose,
-}: {
-  entityId: string;
-  receipt: ReceiptDetail;
-  /** 値の入力欄にいま入っている値（未保存を含む）。なければ保存済みの値で探す */
-  target?: ReceiptValues | undefined;
-  open: boolean;
-  onClose: () => void;
-}) {
+export function LinkJournalDialog({ open, ...props }: DialogProps & { open: boolean }) {
+  return open ? <LinkJournalDialogBody {...props} /> : null;
+}
+
+function LinkJournalDialogBody({ entityId, receipt, target, onClose }: DialogProps) {
   const queryClient = useQueryClient();
   const replacing = receipt.linkState === "linked";
   const [keyword, setKeyword] = useState("");
@@ -66,7 +64,7 @@ export function LinkJournalDialog({
   const [visibleCount, setVisibleCount] = useState(CANDIDATE_VISIBLE_COUNT);
   const found = useInfiniteQuery({
     ...journalSearchQuery(entityId, { includeVoided: false, q: searched }),
-    enabled: open && searched !== undefined,
+    enabled: searched !== undefined,
   });
   const [chosen, setChosen] = useState<string>();
   const [reason, setReason] = useState("");
@@ -127,14 +125,13 @@ export function LinkJournalDialog({
       addDays(linkTarget.date, -CANDIDATE_WINDOW_DAYS),
       addDays(linkTarget.date, CANDIDATE_WINDOW_DAYS),
     ),
-    enabled: open,
   });
   const candidates = useQuery({
     ...journalCandidatesQuery(entityId, receipt.id),
-    enabled: open && nearby.isError,
+    enabled: nearby.isError,
   });
-  const accounts = useQuery({ ...accountsQuery(entityId), enabled: open });
-  const partners = useQuery({ ...partnersQuery(entityId), enabled: open });
+  const accounts = useQuery(accountsQuery(entityId));
+  const partners = useQuery(partnersQuery(entityId));
   const accountsById = useMemo(
     () => new Map((accounts.data ?? []).map((a) => [a.id, { code: a.code, name: a.name }])),
     [accounts.data],
@@ -152,22 +149,18 @@ export function LinkJournalDialog({
   );
   const describe = (journalId: string) => descriptions.get(journalId);
   // 証憑がすでに結びついた仕訳は候補に出さない（1 つの仕訳に複数の証憑を結びつけるときは検索で探す）。
-  // 仕訳の一覧が取れないときは判定できないので、全部の候補を出す
-  const withReceipts = useMemo(
-    () => new Set((nearby.data ?? []).filter((j) => j.receiptCount > 0).map((j) => j.id)),
-    [nearby.data],
-  );
-  // 結びつき済みを外してから上限の件数に絞る（結びつき済みが枠を埋めないように）
+  // 入力から除いてから上限の件数に絞る（結びつき済みが枠を埋めないように）。
+  // 仕訳の一覧が取れないときは判定できないので、候補の API の結果を全部出す
+  const hasLinked = nearby.isSuccess && nearby.data.some((j) => j.receiptCount > 0);
   const pool: JournalCandidate[] | undefined = nearby.isSuccess
     ? buildJournalCandidates(
         linkTarget,
-        nearby.data.filter((j) => !withReceipts.has(j.id)),
+        nearby.data.filter((j) => j.receiptCount === 0),
       )
     : candidates.data;
   const poolPending = nearby.isPending || (nearby.isError && candidates.isPending);
-  const unlinked = (pool ?? []).filter((c) => !withReceipts.has(c.journal.id));
   const ranked = rankCandidates(
-    unlinked,
+    pool ?? [],
     { partnerName: linkTarget.partnerName, accountCode: usable?.candidates.accountCode ?? null },
     (c) => describe(c.journal.id),
   );
@@ -178,7 +171,7 @@ export function LinkJournalDialog({
 
   return (
     <Dialog
-      open={open}
+      open
       onOpenChange={(next) => {
         if (!next && !link.isPending) close();
       }}
@@ -251,9 +244,9 @@ export function LinkJournalDialog({
             )}
             <ApiErrorMessage error={candidates.error} />
             {poolPending && <Loading />}
-            {pool !== undefined && unlinked.length === 0 && (
+            {pool !== undefined && ranked.length === 0 && (
               <p className="text-sm text-muted-foreground">
-                {withReceipts.size > 0
+                {hasLinked
                   ? "候補の仕訳がありません。証憑が結びついた仕訳は、キーワードで探せます。"
                   : "候補の仕訳がありません。"}
               </p>

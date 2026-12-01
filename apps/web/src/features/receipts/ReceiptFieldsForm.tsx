@@ -230,6 +230,12 @@ export function ReceiptFieldsForm({
   return (
     <>
       <form id={formId} aria-label="証憑の値" noValidate onSubmit={submit} className="grid gap-4">
+        {/*
+          入力欄の Enter（暗黙の送信）は、この form の最初の submit のボタンを押したことになる。
+          「この証憑から仕訳を作る」・保存のボタンは form の外（`form` 属性）にあり文書の順が前後するので、
+          value のない見えない submit を先頭に置き、Enter が常に「保存だけ」になるようにする
+        */}
+        <button type="submit" hidden aria-hidden="true" tabIndex={-1} />
         <p className="text-sm text-muted-foreground">
           未入力の値とメモを入力できます。入力済みの値（取引年月日・金額・取引先・区分）を変えるには理由が必要です。
         </p>

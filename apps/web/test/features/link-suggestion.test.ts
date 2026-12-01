@@ -77,6 +77,27 @@ describe("resolveLinkTarget", () => {
       "2026-10-21",
     );
   });
+
+  it.each([
+    "20261-11-06", // 5 桁の年（type=date は 6 桁まで入る）
+    "2026-02-30", // 実在しない日
+    "2026-13-01",
+    "2026-1-6",
+    "abc",
+  ])("入力欄の日付が正しい YYYY-MM-DD でない（%s）なら受領日を使う", (date) => {
+    expect(resolveLinkTarget(saved(), input({ transactionDate: date, amount: 900 }))).toEqual({
+      date: "2026-11-21",
+      amount: 900,
+      partnerName: null,
+      usesReceivedDate: true,
+    });
+  });
+
+  it("うるう日は実在する日として使う", () => {
+    expect(resolveLinkTarget(saved(), input({ transactionDate: "2028-02-29" })).date).toBe(
+      "2028-02-29",
+    );
+  });
 });
 
 describe("buildJournalCandidates", () => {
@@ -219,6 +240,32 @@ describe("rankCandidates", () => {
       ["b", ["amount"], false],
       ["a", [], false],
     ]);
+  });
+
+  it("正規化した後の短い方が 3 文字未満なら、完全一致だけを一致にする", () => {
+    const ranked = rankCandidates(
+      [item("a", false, 0), item("b", false, 0), item("c", false, 0), item("d", false, 0)],
+      { partnerName: "ＡＢ", accountCode: null },
+      facts({
+        a: { partnerNames: ["ABCマート"] },
+        b: { partnerNames: ["XAB商事"] },
+        c: { partnerNames: ["ab"] },
+        d: { partnerNames: ["A B"] },
+      }),
+    );
+    expect(ranked.map((r) => [r.item.id, r.reasons])).toEqual([
+      ["c", ["partner"]],
+      ["d", ["partner"]],
+      ["a", []],
+      ["b", []],
+    ]);
+    // 短い名前が仕訳の側のときも同じ
+    const reverse = rankCandidates(
+      [item("a", false, 0)],
+      { partnerName: "ABCマート", accountCode: null },
+      facts({ a: { partnerNames: ["AB"] } }),
+    );
+    expect(reverse[0]?.reasons).toEqual([]);
   });
 
   it("空の取引先名は一致にしない", () => {

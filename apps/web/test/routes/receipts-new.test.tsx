@@ -249,6 +249,36 @@ describe("証憑の追加と連続入力（T023）", () => {
       });
     });
 
+    it("金額の欄で Enter を押すと、保存だけして移らない（Enter の既定のボタンは保存だけのもの）", async () => {
+      let current = receiptDetail(EMPTY);
+      const calls = mockApi({
+        [`POST ${LIST}`]: () => ok({ receipt: current }, 201),
+        [`GET ${DETAIL}`]: () => ok({ receipt: current }),
+        [`PATCH ${DETAIL}`]: ({ body }) => {
+          current = receiptDetail({ ...EMPTY, ...(body as object), version: 2, warnings: [] });
+          return ok({ receipt: current });
+        },
+      });
+      const { router } = renderNewWithJournal();
+      await addFiles(["one.jpg"]);
+      const entry = await screen.findByRole("region", { name: "追加した証憑の値" });
+      const form = await within(entry).findByRole("form", { name: "証憑の値" });
+      // 暗黙の送信（Enter）は、form が持つ最初の submit のボタンを押したことになる。
+      // 「この証憑から仕訳を作る」は form の外にあり文書の順で前なので、保存だけの見えないボタンを先頭に置く
+      const defaultButton = Array.from(
+        document.querySelectorAll<HTMLButtonElement>('button[type="submit"]'),
+      ).find((button) => button.form === form);
+      expect(defaultButton).toBeDefined();
+      expect(defaultButton?.hasAttribute("value")).toBe(false);
+      await userEvent.type(within(form).getByLabelText("金額"), "1100{enter}");
+
+      await waitFor(() =>
+        expect(patchCalls(calls).map((c) => c.body)).toEqual([{ version: 1, amount: 1100 }]),
+      );
+      expect(await screen.findByText("保存しました。")).toBeInTheDocument();
+      expect(router.state.location.pathname).toBe("/e/e1/receipts/new");
+    });
+
     it("変更がなければ PATCH を送らずに移る", async () => {
       const calls = mockApi({
         [`POST ${LIST}`]: () => ok({ receipt: receiptDetail(EMPTY) }, 201),
