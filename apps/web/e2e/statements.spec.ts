@@ -4,7 +4,7 @@ import { BANK_TWO_COLUMNS } from "../../../packages/domain/test/fixtures/stateme
 import { enterVault } from "./helpers/auth.ts";
 import { createEntityViaApi } from "./helpers/entity.ts";
 import { openNav } from "./helpers/nav.ts";
-import { mainOf } from "./helpers/ui.ts";
+import { mainOf, pickAccountIn } from "./helpers/ui.ts";
 
 // 007 US1（と 006 US1・US2）: 銀行の CSV（CP932、前置きつき、出金・入金の 2 列）のファイルを選ぶ → 列の案を確かめる →
 // 取込の口座の名前を入れる → 確認 → 口座の対応 → 取り込む → 候補の承認 → 仕訳帳 → 仕訳の取消で未処理に戻る。
@@ -184,7 +184,7 @@ test("銀行の CSV の取込から、列の確認、口座の対応、候補の
 
     // 明細の口座（普通預金）の行は入っている。相手の行（借方）の科目を選ぶ
     const form = review.getByRole("form", { name: "仕訳の案", exact: true });
-    await form.getByLabel("1行目の勘定科目", { exact: true }).selectOption({ label: "地代家賃" });
+    await pickAccountIn(form, "1行目の勘定科目", "地代家賃");
     await expect(form.getByLabel("2行目の勘定科目", { exact: true })).toHaveValue(/.+/);
     await form.getByRole("button", { name: "承認して登録", exact: true }).click();
 

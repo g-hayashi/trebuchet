@@ -149,19 +149,13 @@ describe("事業体の 2 段のメニュー（contracts/ui-shell.md §2）", () 
     );
   });
 
-  it("工数の画面（invoices の下にない）でも「請求」が強調され、2 段目に請求の流れ・工数・請求の設定が出る", async () => {
-    renderAt("/e/e1/work-hours");
+  it("請求書の画面では「請求」が強調され、2 段目は請求の流れ・請求の設定で、「請求の流れ」だけが強調される", async () => {
+    renderAt("/e/e1/invoices/new");
     const nav = await groupNav();
     await waitFor(() => current(nav, "請求"));
     notCurrent(nav, "仕訳");
     const sub = await screen.findByRole("navigation", { name: "事業体のサブメニュー" });
-    expect(linkNames(sub)).toEqual(["請求の流れ", "工数", "請求の設定"]);
-    current(sub, "工数");
-  });
-
-  it("請求書の画面では「請求の流れ」だけが強調される", async () => {
-    renderAt("/e/e1/invoices/new");
-    const sub = await screen.findByRole("navigation", { name: "事業体のサブメニュー" });
+    expect(linkNames(sub)).toEqual(["請求の流れ", "請求の設定"]);
     current(sub, "請求の流れ");
     notCurrent(sub, "請求の設定");
   });

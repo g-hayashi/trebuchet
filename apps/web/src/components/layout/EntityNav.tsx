@@ -51,7 +51,6 @@ const NAV: NavGroup[] = [
     label: "請求",
     items: [
       { label: "請求の流れ", to: "/e/$entityId/invoices" },
-      { label: "工数", to: "/e/$entityId/work-hours" },
       { label: "請求の設定", to: "/e/$entityId/invoice-settings" },
     ],
   },

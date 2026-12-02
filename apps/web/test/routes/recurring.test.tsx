@@ -5,6 +5,7 @@ import { Route as DetailRoute } from "@/routes/e/$entityId/recurring/$recurringI
 import { Route as ListRoute } from "@/routes/e/$entityId/recurring/index";
 import { Route as NewRoute } from "@/routes/e/$entityId/recurring/new";
 import { Route as LayoutRoute } from "@/routes/e/$entityId/route";
+import { pickAccount } from "../account-combobox";
 import { assetAccount, ENTITY as BASE, uuid } from "../fixtures";
 import { type ApiCall, apiError, mockApi, ok } from "../mock-api";
 import { renderRoute } from "../render-route";
@@ -84,10 +85,10 @@ async function fillNewForm(u: ReturnType<typeof userEvent.setup>, day = "25") {
   await u.type(await screen.findByLabelText("名前"), "事務所の家賃");
   await u.selectOptions(screen.getByLabelText("毎月の予定日"), day);
   fireEvent.change(screen.getByLabelText("開始月"), { target: { value: "2026-08" } });
-  await u.selectOptions(screen.getByLabelText("1行目の勘定科目"), "地代家賃");
+  await pickAccount(u, screen.getByLabelText("1行目の勘定科目"), "地代家賃");
   await u.type(screen.getByLabelText("1行目の金額"), "80000");
   await u.selectOptions(screen.getByLabelText("2行目の貸借"), "貸方");
-  await u.selectOptions(screen.getByLabelText("2行目の勘定科目"), "普通預金");
+  await pickAccount(u, screen.getByLabelText("2行目の勘定科目"), "普通預金");
   await u.type(screen.getByLabelText("2行目の金額"), "80000");
 }
 

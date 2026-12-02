@@ -96,6 +96,22 @@ describe("parseReceiptReading", () => {
     });
   });
 
+  it("取引年月日は証憑の表記（和暦・西暦）を YYYY-MM-DD にする。換算できなければ候補なし（推測しない）", () => {
+    for (const [text, expected] of [
+      ["令和8年11月6日", "2026-11-06"],
+      ["R8.11.6", "2026-11-06"],
+      ["2026/11/06", "2026-11-06"],
+      ["2026-11-06", "2026-11-06"],
+      ["平成31年5月1日", null],
+      ["令和8年", null],
+      ["2026-02-30", null],
+    ] as const) {
+      expect(parseReceiptReading({ ...FULL, transactionDate: text }, CONTEXT)).toMatchObject({
+        candidates: { transactionDate: expected },
+      });
+    }
+  });
+
   it("金額は 0 以下・1 兆円以上・文字列を採らない。取引先は 100 文字まで（前後の空白は除く）", () => {
     for (const amount of [0, -5, 1e12, "1100", Number.NaN]) {
       expect(parseReceiptReading({ ...FULL, amount }, CONTEXT)).toMatchObject({

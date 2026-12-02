@@ -103,12 +103,15 @@ export function InvoiceDraftEditor({
   partnerName,
   existing,
   primary = true,
+  locked = false,
 }: {
   entityId: string;
   draft: InvoiceDraftView;
   partnerName: string;
   /** 「発行する」を主な操作（variant=default）にするか。案が複数あるときは先頭の未発行の案だけ true（011 ui-shell §7） */
   primary?: boolean | undefined;
+  /** 案が古いかもしれない間（工数の保存から案の作り直しまで）は発行できない */
+  locked?: boolean | undefined;
   /** 同じ取引先・対象月の発行済み（未取消）の請求書。あれば「追加で作る」を選ぶまで発行できない（011 FR-033） */
   existing?: { id: string; invoiceNo: string } | undefined;
 }) {
@@ -180,7 +183,8 @@ export function InvoiceDraftEditor({
 
   const onSubmit = (e: FormEvent) => {
     e.preventDefault();
-    if (!ready || issue.isPending || issued !== undefined || (duplicate && !confirmed)) return;
+    if (locked || !ready || issue.isPending || issued !== undefined || (duplicate && !confirmed))
+      return;
     issue.reset();
     if (built.items !== undefined) issue.mutate(built.items);
   };
@@ -456,7 +460,7 @@ export function InvoiceDraftEditor({
             <Button
               type="submit"
               variant={primary ? "default" : "outline"}
-              disabled={issue.isPending || !ready || hasZero || (duplicate && !confirmed)}
+              disabled={locked || issue.isPending || !ready || hasZero || (duplicate && !confirmed)}
             >
               発行する
             </Button>

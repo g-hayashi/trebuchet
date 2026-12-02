@@ -1,8 +1,13 @@
-import { render, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useRef, useState } from "react";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { Combobox } from "@/components/ui/combobox";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
 
 type Account = { id: string; code: string; name: string };
 const accounts: Account[] = [
@@ -112,5 +117,150 @@ describe("Combobox", () => {
     await user.click(screen.getByRole("option", { name: "1010 現金" }));
     expect(onCommit).toHaveBeenCalledWith(accounts[0]);
     expect(input).toHaveValue("1010 現金");
+  });
+});
+
+describe("Combobox の候補の一覧は body への portal（親のスクロール領域・overflow で切れない）", () => {
+  const rectOf = (over: Partial<DOMRect>): DOMRect =>
+    ({
+      left: 40,
+      top: 100,
+      right: 240,
+      bottom: 136,
+      width: 200,
+      height: 36,
+      x: 40,
+      y: 100,
+      ...over,
+      toJSON() {},
+    }) as DOMRect;
+
+  it("overflow を持つ親の中でも、一覧は body の直下に出る（親の子孫ではない）", async () => {
+    const user = userEvent.setup();
+    render(
+      <div data-testid="scroll" style={{ overflow: "auto" }}>
+        <Host />
+      </div>,
+    );
+    await user.click(screen.getByRole("combobox", { name: "借方" }));
+    const listbox = screen.getByRole("listbox");
+    expect(listbox.parentElement).toBe(document.body);
+    expect(screen.getByTestId("scroll")).not.toContainElement(listbox);
+    expect(listbox.style.position).toBe("fixed");
+  });
+
+  it("入力欄の getBoundingClientRect の真下に、同じ幅で fixed に置く", async () => {
+    const user = userEvent.setup();
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(() => rectOf({}));
+    render(<Host />);
+    await user.click(screen.getByRole("combobox", { name: "借方" }));
+    const listbox = screen.getByRole("listbox");
+    expect(listbox.style.left).toBe("40px");
+    expect(listbox.style.width).toBe("200px");
+    // 入力欄の下端 136 + すき間
+    expect(Number.parseFloat(listbox.style.top)).toBeGreaterThanOrEqual(136);
+    expect(listbox.style.bottom).toBe("");
+    vi.restoreAllMocks();
+  });
+
+  it("下に入らず上に余裕があれば、入力欄の上に出す", async () => {
+    const user = userEvent.setup();
+    vi.spyOn(window, "innerHeight", "get").mockReturnValue(400);
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(() =>
+      rectOf({ top: 330, bottom: 366 }),
+    );
+    vi.spyOn(HTMLElement.prototype, "scrollHeight", "get").mockReturnValue(120);
+    render(<Host />);
+    await user.click(screen.getByRole("combobox", { name: "借方" }));
+    const listbox = screen.getByRole("listbox");
+    expect(listbox.style.top).toBe("");
+    // 画面の下端から入力欄の上端までの距離（400 - 330）+ すき間
+    expect(Number.parseFloat(listbox.style.bottom)).toBeGreaterThanOrEqual(70);
+    vi.restoreAllMocks();
+  });
+
+  it("スクロールとリサイズに追従する", async () => {
+    const user = userEvent.setup();
+    let top = 100;
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(() =>
+      rectOf({ top, bottom: top + 36 }),
+    );
+    render(<Host />);
+    await user.click(screen.getByRole("combobox", { name: "借方" }));
+    const listbox = screen.getByRole("listbox");
+    const before = Number.parseFloat(listbox.style.top);
+    top = 60;
+    act(() => {
+      window.dispatchEvent(new Event("scroll"));
+    });
+    expect(Number.parseFloat(listbox.style.top)).toBe(before - 40);
+    top = 20;
+    act(() => {
+      window.dispatchEvent(new Event("resize"));
+    });
+    expect(Number.parseFloat(listbox.style.top)).toBe(before - 80);
+    vi.restoreAllMocks();
+  });
+
+  it("portal の中の操作でも、選択・Esc・外側のクリックで閉じるが今までどおり動く", async () => {
+    const user = userEvent.setup();
+    const onCommit = vi.fn();
+    render(<Host onCommit={onCommit} />);
+    const input = screen.getByRole("combobox", { name: "借方" });
+    await user.click(input);
+    // 一覧の余白（portal の中）を押しても閉じない
+    const listbox = screen.getByRole("listbox");
+    await user.pointer({ keys: "[MouseLeft>]", target: listbox });
+    expect(screen.getByRole("listbox")).toBeInTheDocument();
+    expect(input).toHaveFocus();
+    await user.pointer({ keys: "[/MouseLeft]", target: listbox });
+    // 外側のクリックで閉じる
+    await user.click(document.body);
+    expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
+    // Esc で閉じる
+    await user.click(input);
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
+    // 選択
+    await user.keyboard("{ArrowDown}");
+    await user.click(screen.getByRole("option", { name: "1020 普通預金" }));
+    expect(onCommit).toHaveBeenCalledWith(accounts[1]);
+    expect(input).toHaveValue("1020 普通預金");
+  });
+
+  it("aria-controls は portal の一覧を指し、aria-activedescendant は一覧の候補を指す", async () => {
+    const user = userEvent.setup();
+    render(<Host />);
+    const input = screen.getByRole("combobox", { name: "借方" });
+    await user.click(input);
+    await user.keyboard("{ArrowDown}");
+    const listbox = screen.getByRole("listbox");
+    expect(input).toHaveAttribute("aria-controls", listbox.id);
+    const active = document.getElementById(input.getAttribute("aria-activedescendant") ?? "");
+    expect(active).not.toBeNull();
+    expect(listbox).toContainElement(active);
+  });
+
+  it("モーダルの Dialog の中でも、一覧は操作でき（pointer-events）、選んでも Dialog は閉じない", async () => {
+    const user = userEvent.setup();
+    const onOpenChange = vi.fn();
+    render(
+      <Dialog open onOpenChange={onOpenChange}>
+        <DialogContent>
+          <DialogTitle>科目を選ぶ</DialogTitle>
+          <DialogDescription>説明</DialogDescription>
+          <Host />
+        </DialogContent>
+      </Dialog>,
+    );
+    const input = screen.getByRole("combobox", { name: "借方" });
+    await user.click(input);
+    const listbox = screen.getByRole("listbox");
+    // Dialog（modal）は body を pointer-events: none にする。一覧は外にあるので自分で有効にする
+    expect(listbox.style.pointerEvents).toBe("auto");
+    await user.click(screen.getByRole("option", { name: "1010 現金" }));
+    expect(input).toHaveValue("1010 現金");
+    expect(onOpenChange).not.toHaveBeenCalled();
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
   });
 });

@@ -1,4 +1,5 @@
 import { AiReceiptReading, type TaxCategoryCode } from "@trebuchet/schema";
+import { normalizeDateText } from "../dates.ts";
 import type { SuggestionContext } from "../ports.ts";
 import { readAiJson } from "../statements/prompt.ts";
 import type { ReceiptReadingRow } from "../types.ts";
@@ -92,13 +93,18 @@ export function parseReceiptReading(
 
   const { shape } = AiReceiptReading;
   const partner = typeof obj.partnerName === "string" ? obj.partnerName.trim() : obj.partnerName;
+  // 取引年月日は証憑の表記（和暦を含む）で返る。西暦への換算はプログラムで行う（換算できなければ候補なし）
+  const dateText =
+    typeof obj.transactionDate === "string"
+      ? normalizeDateText(obj.transactionDate)
+      : obj.transactionDate;
   const accountCode = pick(shape.accountCode, obj.accountCode);
   const taxCategory = pick(shape.taxCategory, obj.taxCategory);
   const reason = pick(shape.reason, obj.reason);
   return {
     status: "succeeded",
     candidates: {
-      transactionDate: pick(shape.transactionDate, obj.transactionDate),
+      transactionDate: pick(shape.transactionDate, dateText),
       amount: pick(shape.amount, obj.amount),
       partnerName: pick(shape.partnerName, partner),
       accountCode:

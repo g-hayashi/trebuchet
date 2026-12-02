@@ -3,6 +3,7 @@ import type userEvent from "@testing-library/user-event";
 import type { JournalDraft, JournalSuggestion } from "@trebuchet/schema";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Route } from "@/routes/e/$entityId/journals/new";
+import { pickAccount } from "../account-combobox";
 import { advance, fakeClockUser, useFakeClock } from "../fake-timers";
 import { account, ENTITY, uuid } from "../fixtures";
 import { type ApiCall, apiError, mockApi, ok } from "../mock-api";
@@ -322,7 +323,7 @@ async function fillLine(
   { side, account, amount }: { side?: "借方" | "貸方"; account: string; amount: string },
 ) {
   if (side) await u.selectOptions(screen.getByLabelText(`${n}行目の貸借`), side);
-  await u.selectOptions(screen.getByLabelText(`${n}行目の勘定科目`), account);
+  await pickAccount(u, screen.getByLabelText(`${n}行目の勘定科目`), account);
   await u.clear(screen.getByLabelText(`${n}行目の金額`));
   await u.type(screen.getByLabelText(`${n}行目の金額`), amount);
 }
@@ -417,12 +418,16 @@ describe("仕訳の入力画面（US2）", () => {
   it("使用停止の科目は選べない", async () => {
     mockJournalApi();
     await renderNewJournal();
-    const select = await screen.findByLabelText("1行目の勘定科目");
-    const names = within(select)
+    const input = await screen.findByLabelText("1行目の勘定科目");
+    await user().click(input);
+    // 候補の一覧は body への portal。入力欄の aria-controls から引く
+    const names = within(
+      document.getElementById(input.getAttribute("aria-controls") ?? "") as HTMLElement,
+    )
       .getAllByRole("option")
       .map((o) => o.textContent);
-    expect(names).toContain("消耗品費");
-    expect(names).not.toContain("停止中の経費");
+    expect(names.some((n) => n?.endsWith(" 消耗品費"))).toBe(true);
+    expect(names.some((n) => n?.endsWith(" 停止中の経費"))).toBe(false);
     expect(names.some((n) => n?.includes("停止中"))).toBe(false);
   });
 
@@ -432,11 +437,11 @@ describe("仕訳の入力画面（US2）", () => {
     await renderNewJournal();
     const tax = await screen.findByLabelText("2行目の税区分");
 
-    await u.selectOptions(screen.getByLabelText("2行目の勘定科目"), "売上高");
+    await pickAccount(u, screen.getByLabelText("2行目の勘定科目"), "売上高");
     expect(within(tax).getByRole("option", { selected: true })).toHaveTextContent(
       "自動（課税売上 10%）",
     );
-    await u.selectOptions(screen.getByLabelText("1行目の勘定科目"), "消耗品費");
+    await pickAccount(u, screen.getByLabelText("1行目の勘定科目"), "消耗品費");
     expect(
       within(screen.getByLabelText("1行目の税区分")).getByRole("option", { selected: true }),
     ).toHaveTextContent("自動（課税仕入 10%）");

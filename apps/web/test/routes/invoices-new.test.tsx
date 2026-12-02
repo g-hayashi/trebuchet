@@ -641,3 +641,318 @@ describe("源泉徴収（013 R8・FR-005）", () => {
     expect(within(region).queryByText(/差引請求額/)).not.toBeInTheDocument();
   });
 });
+
+describe("工数が未入力の取引先に時間を入れて案を作る（005 FR-005）", () => {
+  const SKIPPED = [{ partnerId: "p1", reason: "NO_HOURS" }];
+  const putPath = `PUT ${BASE}/work-hours/2026-10`;
+
+  /** 1 回目の案は p1 が工数なしで飛ばされ、時間を保存した後の 2 回目で p1 の案ができる */
+  function setupSkipped(extra: Parameters<typeof mockApi>[0] = {}) {
+    let drafts = 0;
+    const calls = mockApi({
+      [`GET ${BASE}/partners`]: () => ok({ partners: PARTNERS }),
+      [`POST ${BASE}/invoices/drafts`]: () => {
+        drafts += 1;
+        return drafts === 1
+          ? ok({ drafts: [], skipped: SKIPPED })
+          : ok({ drafts: [hourlyDraft()], skipped: [] });
+      },
+      [putPath]: () => ok({ entries: [{ partnerId: "p1", hours: 40.5 }] }),
+      ...extra,
+    });
+    renderRoute(Route, {
+      path: "/e/$entityId/invoices/new",
+      url: "/e/e1/invoices/new?month=2026-10",
+    });
+    return calls;
+  }
+
+  it("時間を入れて「この時間で案を作る」を押すと、その取引先だけを PUT して同じ月で案を作り直す", async () => {
+    const calls = setupSkipped();
+    const u = user();
+    await makeDrafts(u);
+
+    const hours = await screen.findByLabelText("株式会社A の時間");
+    expect(screen.getByText(/株式会社A.*工数が未入力/)).toBeInTheDocument();
+    await u.type(hours, "40.5");
+    await u.click(screen.getByRole("button", { name: "この時間で案を作る" }));
+
+    await screen.findByRole("region", { name: "請求書の案（株式会社A）" });
+    const put = calls.filter((c) => c.method === "PUT");
+    expect(put).toHaveLength(1);
+    expect(put[0]?.path).toBe(`${BASE}/work-hours/2026-10`);
+    expect(put[0]?.body).toEqual({ entries: [{ partnerId: "p1", hours: 40.5 }] });
+    const posts = calls.filter((c) => c.method === "POST" && c.path === `${BASE}/invoices/drafts`);
+    expect(posts).toHaveLength(2);
+    expect(posts[1]?.body).toEqual({ month: "2026-10" });
+    expect(screen.queryByLabelText("株式会社A の時間")).not.toBeInTheDocument();
+  });
+
+  it("このボタンは outline で、default のボタンは「内容を確認する」の 1 つだけ（ui-shell §7）", async () => {
+    setupSkipped();
+    await makeDrafts(user());
+    const button = await screen.findByRole("button", { name: "この時間で案を作る" });
+    expect(button.className).not.toContain("bg-primary");
+    expect(screen.getByRole("button", { name: "内容を確認する" }).className).toContain(
+      "bg-primary",
+    );
+  });
+
+  it("0.5 時間単位でない時間は送らず、欄にメッセージを出す", async () => {
+    const calls = setupSkipped();
+    const u = user();
+    await makeDrafts(u);
+    await u.type(await screen.findByLabelText("株式会社A の時間"), "1.25");
+    await u.click(screen.getByRole("button", { name: "この時間で案を作る" }));
+
+    expect(await screen.findByText("0.5 時間単位で入力してください")).toBeInTheDocument();
+    expect(calls.some((c) => c.method === "PUT")).toBe(false);
+    expect(calls.filter((c) => c.path === `${BASE}/invoices/drafts`)).toHaveLength(1);
+  });
+
+  it("保存の失敗を表示し、案は作り直さない", async () => {
+    const calls = setupSkipped({
+      [putPath]: () => apiError(409, "PERIOD_CLOSED", "締め済みです"),
+    });
+    const u = user();
+    await makeDrafts(u);
+    await u.type(await screen.findByLabelText("株式会社A の時間"), "8");
+    await u.click(screen.getByRole("button", { name: "この時間で案を作る" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("締め済み");
+    expect(calls.filter((c) => c.path === `${BASE}/invoices/drafts`)).toHaveLength(1);
+  });
+
+  it("工数が 0 時間の取引先にも欄を出す。月額の取引先（案がある）には出さない", async () => {
+    setup([monthlyDraft], {}, [{ partnerId: "p3", reason: "ZERO_HOURS" }]);
+    await makeDrafts(user());
+
+    await screen.findByRole("region", { name: "請求書の案（B 商事）" });
+    expect(await screen.findByLabelText("C 社 の時間")).toBeInTheDocument();
+    expect(screen.queryByLabelText("B 商事 の時間")).not.toBeInTheDocument();
+    expect(screen.getAllByLabelText(/の時間$/)).toHaveLength(1);
+  });
+});
+
+describe("案ができた時間単価の取引先の保存済みの工数を直す（005 FR-005）", () => {
+  const putPath = `PUT ${BASE}/work-hours/2026-10`;
+
+  /** 1 回目の案は工数 40.5 時間、直した後の 2 回目の案は 4.5 時間 */
+  function setupFix(extra: Parameters<typeof mockApi>[0] = {}) {
+    let drafts = 0;
+    const calls = mockApi({
+      [`GET ${BASE}/partners`]: () => ok({ partners: PARTNERS }),
+      [`POST ${BASE}/invoices/drafts`]: () => {
+        drafts += 1;
+        const hourly =
+          drafts === 1
+            ? hourlyDraft()
+            : hourlyDraft({
+                items: [
+                  {
+                    name: "システム開発",
+                    quantity: 4.5,
+                    unit: "時間",
+                    unitPrice: 10_000,
+                    amount: 45_000,
+                    taxCategory: "SALES_10",
+                    taxRate: 10,
+                  },
+                ],
+                total: 45_000,
+              });
+        return ok({ drafts: [hourly, monthlyDraft], skipped: [] });
+      },
+      [putPath]: () => ok({ entries: [{ partnerId: "p1", hours: 4.5 }] }),
+      ...extra,
+    });
+    renderRoute(Route, {
+      path: "/e/$entityId/invoices/new",
+      url: "/e/e1/invoices/new?month=2026-10",
+    });
+    return calls;
+  }
+
+  it("案ができた時間単価の取引先には保存済みの工数を示し、月額の取引先には出さない", async () => {
+    setupFix();
+    await makeDrafts(user());
+    await screen.findByRole("region", { name: "請求書の案（B 商事）" });
+
+    const group = screen.getByRole("group", { name: "株式会社A の工数" });
+    expect(within(group).getByText("工数 40.5 時間")).toBeInTheDocument();
+    const button = within(group).getByRole("button", { name: "工数を直す" });
+    expect(button.className).not.toContain("bg-primary");
+    expect(screen.queryByRole("group", { name: "B 商事 の工数" })).not.toBeInTheDocument();
+    expect(screen.getAllByRole("button", { name: "工数を直す" })).toHaveLength(1);
+    // 押すまで入力欄は出さない
+    expect(screen.queryByLabelText("株式会社A の時間")).not.toBeInTheDocument();
+  });
+
+  it("直すと、その取引先だけを PUT して同じ月で案を作り直し、新しい工数が数量に入る", async () => {
+    const calls = setupFix();
+    const u = user();
+    await makeDrafts(u);
+    const group = await screen.findByRole("group", { name: "株式会社A の工数" });
+    await u.click(within(group).getByRole("button", { name: "工数を直す" }));
+
+    const hours = screen.getByLabelText("株式会社A の時間");
+    expect(hours).toHaveValue(40.5);
+    await u.clear(hours);
+    await u.type(hours, "4.5");
+    await u.click(screen.getByRole("button", { name: "この時間で案を作り直す" }));
+
+    await waitFor(() =>
+      expect(
+        within(screen.getByRole("group", { name: "株式会社A の工数" })).getByText("工数 4.5 時間"),
+      ).toBeInTheDocument(),
+    );
+    const put = calls.filter((c) => c.method === "PUT");
+    expect(put).toHaveLength(1);
+    expect(put[0]?.path).toBe(`${BASE}/work-hours/2026-10`);
+    expect(put[0]?.body).toEqual({ entries: [{ partnerId: "p1", hours: 4.5 }] });
+    const posts = calls.filter((c) => c.method === "POST" && c.path === `${BASE}/invoices/drafts`);
+    expect(posts).toHaveLength(2);
+    expect(posts[1]?.body).toEqual({ month: "2026-10" });
+    const region = screen.getByRole("region", { name: "請求書の案（株式会社A）" });
+    expect(within(region).getByLabelText("数量 1")).toHaveValue(4.5);
+    expect(screen.queryByLabelText("株式会社A の時間")).not.toBeInTheDocument();
+  });
+
+  /** 工数を 4.5 に直して保存する（PUT と再生成の応答は呼び出し側で止められる） */
+  async function saveHours(u: ReturnType<typeof userEvent.setup>) {
+    const group = await screen.findByRole("group", { name: "株式会社A の工数" });
+    await u.click(within(group).getByRole("button", { name: "工数を直す" }));
+    const hours = screen.getByLabelText("株式会社A の時間");
+    await u.clear(hours);
+    await u.type(hours, "4.5");
+    await u.click(screen.getByRole("button", { name: "この時間で案を作り直す" }));
+  }
+
+  const issueButtons = () => screen.getAllByRole("button", { name: "発行する" });
+  const deferred = () => {
+    let resolve: (reply: ApiReply) => void = () => {};
+    const promise = new Promise<ApiReply>((r) => {
+      resolve = r;
+    });
+    return { promise, resolve };
+  };
+
+  it("工数の保存中は、全部の案の発行が無効で「案を作り直しています」と示す。保存に失敗したら戻す", async () => {
+    const put = deferred();
+    setupFix({ [putPath]: () => put.promise });
+    const u = user();
+    await makeDrafts(u);
+    await screen.findByRole("region", { name: "請求書の案（B 商事）" });
+    await waitFor(() =>
+      expect(issueButtons().every((b) => !b.hasAttribute("disabled"))).toBe(true),
+    );
+
+    await saveHours(u);
+    expect(await screen.findByText(/案を作り直しています/)).toBeInTheDocument();
+    expect(issueButtons()).toHaveLength(2);
+    for (const b of issueButtons()) expect(b).toBeDisabled();
+
+    await act(async () => {
+      put.resolve(apiError(409, "PERIOD_CLOSED", "締め済みです"));
+      await put.promise;
+    });
+    expect(await screen.findByRole("alert")).toHaveTextContent("締め済み");
+    expect(screen.queryByText(/案を作り直しています/)).not.toBeInTheDocument();
+    await waitFor(() =>
+      expect(issueButtons().every((b) => !b.hasAttribute("disabled"))).toBe(true),
+    );
+  });
+
+  it("案の再生成中も発行できず、成功すると新しい案で発行できる", async () => {
+    const regen = deferred();
+    let drafts = 0;
+    setupFix({
+      [`POST ${BASE}/invoices/drafts`]: () => {
+        drafts += 1;
+        if (drafts === 1) return ok({ drafts: [hourlyDraft(), monthlyDraft], skipped: [] });
+        return regen.promise;
+      },
+    });
+    const u = user();
+    await makeDrafts(u);
+    await screen.findByRole("region", { name: "請求書の案（B 商事）" });
+    await waitFor(() =>
+      expect(issueButtons().every((b) => !b.hasAttribute("disabled"))).toBe(true),
+    );
+
+    await saveHours(u);
+    await waitFor(() => expect(drafts).toBe(2));
+    expect(screen.getByText(/案を作り直しています/)).toBeInTheDocument();
+    for (const b of issueButtons()) expect(b).toBeDisabled();
+
+    await act(async () => {
+      regen.resolve(
+        ok({
+          drafts: [
+            hourlyDraft({
+              items: [
+                {
+                  name: "システム開発",
+                  quantity: 4.5,
+                  unit: "時間",
+                  unitPrice: 10_000,
+                  amount: 45_000,
+                  taxCategory: "SALES_10",
+                  taxRate: 10,
+                },
+              ],
+            }),
+            monthlyDraft,
+          ],
+          skipped: [],
+        }),
+      );
+      await regen.promise;
+    });
+    const region = await screen.findByRole("region", { name: "請求書の案（株式会社A）" });
+    await waitFor(() => expect(within(region).getByLabelText("数量 1")).toHaveValue(4.5));
+    expect(screen.queryByText(/案を作り直しています/)).not.toBeInTheDocument();
+    await waitFor(() =>
+      expect(issueButtons().every((b) => !b.hasAttribute("disabled"))).toBe(true),
+    );
+  });
+
+  it("案の再生成に失敗したら、旧案は発行できないまま、エラーと作り直しの案内を示す", async () => {
+    let drafts = 0;
+    setupFix({
+      [`POST ${BASE}/invoices/drafts`]: () => {
+        drafts += 1;
+        return drafts === 1
+          ? ok({ drafts: [hourlyDraft(), monthlyDraft], skipped: [] })
+          : apiError(409, "PERIOD_CLOSED", "締め済みです");
+      },
+    });
+    const u = user();
+    await makeDrafts(u);
+    await screen.findByRole("region", { name: "請求書の案（B 商事）" });
+    await waitFor(() =>
+      expect(issueButtons().every((b) => !b.hasAttribute("disabled"))).toBe(true),
+    );
+
+    await saveHours(u);
+    expect(await screen.findByRole("alert")).toHaveTextContent("締め済み");
+    expect(screen.getByText(/内容を確認する.*で作り直してください/)).toBeInTheDocument();
+    expect(screen.queryByText(/案を作り直しています/)).not.toBeInTheDocument();
+    for (const b of issueButtons()) expect(b).toBeDisabled();
+  });
+
+  it("0.5 時間単位でない時間は送らない", async () => {
+    const calls = setupFix();
+    const u = user();
+    await makeDrafts(u);
+    const group = await screen.findByRole("group", { name: "株式会社A の工数" });
+    await u.click(within(group).getByRole("button", { name: "工数を直す" }));
+    const hours = screen.getByLabelText("株式会社A の時間");
+    await u.clear(hours);
+    await u.type(hours, "1.25");
+    await u.click(screen.getByRole("button", { name: "この時間で案を作り直す" }));
+
+    expect(await screen.findByText("0.5 時間単位で入力してください")).toBeInTheDocument();
+    expect(calls.some((c) => c.method === "PUT")).toBe(false);
+  });
+});

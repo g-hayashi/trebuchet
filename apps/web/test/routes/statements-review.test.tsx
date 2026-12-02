@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Account } from "@/features/accounts/api";
 import { Route as StatementsRoute } from "@/routes/e/$entityId/statements/index";
+import { accountLabel, pickAccount } from "../account-combobox";
 import { ENTITY as BASE, uuid } from "../fixtures";
 import { type ApiCall, type ApiReply, mockApi, ok } from "../mock-api";
 import { renderRoute } from "../render-route";
@@ -221,7 +222,7 @@ describe("明細の確認の表（007/R17）", () => {
     expect(row).toHaveTextContent("サンプル銀行");
     expect(row).toHaveTextContent("-1,200");
     expect(row).toHaveTextContent("ルール");
-    expect(within(row).getByLabelText("文房具 の相手の科目")).toHaveValue(SUPPLIES.id);
+    expect(within(row).getByLabelText("文房具 の相手の科目")).toHaveValue(accountLabel(SUPPLIES));
     expect(within(row).getByLabelText("文房具 の税区分")).toHaveValue("PURCHASE_10");
     for (const name of ["登録", "除外", "詳細"]) {
       expect(within(row).getByRole("button", { name })).toBeEnabled();
@@ -380,7 +381,7 @@ describe("明細の確認の表（007/R17）", () => {
     const u = userEvent.setup();
     renderList();
     const row = await rowOf("文房具");
-    await u.selectOptions(within(row).getByLabelText("文房具 の相手の科目"), "旅費交通費");
+    await pickAccount(u, within(row).getByLabelText("文房具 の相手の科目"), "旅費交通費");
     await u.selectOptions(within(row).getByLabelText("文房具 の税区分"), "対象外");
     await check(u, "文房具");
     await check(u, "口座間の移動");

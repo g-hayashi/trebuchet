@@ -1,3 +1,4 @@
+import { type AnyRoute, createRootRoute, createRoute } from "@tanstack/react-router";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { RECEIPT_MAX_BYTES, type ReceiptDetail } from "@trebuchet/schema";
@@ -9,7 +10,7 @@ import { Route as NewRoute } from "@/routes/e/$entityId/receipts/new";
 import { Route as EntitiesRoute } from "@/routes/index";
 import { type ApiCall, apiError, formFields, mockApi, ok } from "../mock-api";
 import { RECEIPT_ID, receiptDetail, receiptReading } from "../receipts-fixtures";
-import { renderRoute } from "../render-route";
+import { renderRoute, renderTree } from "../render-route";
 
 // T017b: 理由なしで未入力の値を埋める（H: §2 の PATCH。US2 シナリオ 3、D1）
 
@@ -62,6 +63,32 @@ describe("証憑の追加と連続入力（T023）", () => {
       "/e/e2/receipts/new",
     ]);
   });
+  it("「カメラで撮る」はタッチ端末だけに出す撮影の入口で、撮った写真を同じ処理で追加する", async () => {
+    const calls = mockApi({ [`POST ${LIST}`]: () => ok({ receipt: receiptDetail() }, 201) });
+    renderNew();
+    const form = await screen.findByRole("form", { name: "証憑を追加" });
+    const camera = within(form).getByLabelText("カメラで撮る") as HTMLInputElement;
+    expect(camera).toHaveAttribute("type", "file");
+    expect(camera).toHaveAttribute("accept", "image/*");
+    expect(camera).toHaveAttribute("capture", "environment");
+    // UA 判定はせず、CSS（pointer: coarse）で出し分ける。既定は隠す
+    const wrapper = camera.closest("[class*='pointer-coarse:']");
+    expect(wrapper).not.toBeNull();
+    expect(wrapper?.className).toContain("hidden");
+    expect(within(form).getByLabelText("ファイルを選ぶ")).not.toHaveAttribute("capture");
+
+    await userEvent.upload(camera, jpeg("shot.jpg"));
+    expect(within(form).getByText(/1件: shot\.jpg/)).toBeInTheDocument();
+    await userEvent.click(within(form).getByRole("radio", { name: "紙を撮影（原本は保存）" }));
+    await userEvent.click(within(form).getByRole("button", { name: "追加する" }));
+    await screen.findByText("追加しました。");
+    const posts = calls.filter((c) => c.method === "POST");
+    expect(posts).toHaveLength(1);
+    expect(JSON.parse(String(formFields(posts[0]?.form)?.options))).toEqual({
+      category: "paper_scan",
+    });
+  });
+
   it("必須項目を検証し、サイズ超過だけを送らず他のファイルは追加する", async () => {
     const calls = mockApi({ [`POST ${LIST}`]: () => ok({ receipt: receiptDetail() }, 201) });
     renderNew();
@@ -119,7 +146,7 @@ describe("証憑の追加と連続入力（T023）", () => {
       await userEvent.type(within(form).getByLabelText("取引年月日"), "2026-10-20");
       await userEvent.type(within(form).getByLabelText("金額"), "1000");
       await userEvent.type(within(form).getByLabelText("取引先"), `合成店${i}`);
-      await userEvent.click(within(form).getByRole("button", { name: "次の未入力の証憑へ" }));
+      await userEvent.click(screen.getByRole("button", { name: "次の未入力の証憑へ" }));
       await waitFor(() => expect(calls.filter((c) => c.method === "PATCH")).toHaveLength(i + 1));
       await waitFor(() => expect(form).not.toBeInTheDocument());
     }
@@ -127,6 +154,164 @@ describe("証憑の追加と連続入力（T023）", () => {
     expect(calls.filter((c) => c.method === "PATCH").map((c) => c.path)).toEqual(
       ids.map((id) => `${LIST}/${id}`),
     );
+  });
+
+  it("値を保存して未入力がなくなれば、追加の結果の「未入力の項目があります」も消える", async () => {
+    let current = receiptDetail(EMPTY);
+    mockApi({
+      [`POST ${LIST}`]: () => ok({ receipt: current }, 201),
+      [`GET ${DETAIL}`]: () => ok({ receipt: current }),
+      [`PATCH ${DETAIL}`]: ({ body }) => {
+        current = receiptDetail({ ...EMPTY, ...(body as object), version: 2, warnings: [] });
+        return ok({ receipt: current });
+      },
+    });
+    renderNew();
+    await addFiles(["one.jpg"]);
+    const results = await screen.findByRole("list", { name: "追加の結果" });
+    expect(await within(results).findByText("未入力の項目があります")).toBeInTheDocument();
+    const form = await screen.findByRole("form", { name: "証憑の値" });
+    await userEvent.type(within(form).getByLabelText("取引年月日"), "2026-10-20");
+    await userEvent.type(within(form).getByLabelText("金額"), "1000");
+    await userEvent.type(within(form).getByLabelText("取引先"), "合成店");
+    await userEvent.click(screen.getByRole("button", { name: "保存" }));
+    await screen.findByText("保存しました。");
+    await waitFor(() =>
+      expect(within(results).queryByText("未入力の項目があります")).not.toBeInTheDocument(),
+    );
+  });
+
+  it("追加した証憑の値の入力から、一覧に戻らず仕訳に結びつけられる", async () => {
+    mockApi({
+      [`POST ${LIST}`]: () => ok({ receipt: receiptDetail(EMPTY) }, 201),
+      [`GET ${DETAIL}`]: () => ok({ receipt: receiptDetail(EMPTY) }),
+    });
+    renderNew();
+    await addFiles(["one.jpg"]);
+    const entry = await screen.findByRole("region", { name: "追加した証憑の値" });
+    const link = await within(entry).findByRole("region", { name: "仕訳との結びつき" });
+    expect(link).toHaveTextContent("仕訳に結びついていません。");
+    // 保存・次へのボタンは結びつけの下に 1 組だけ置く（結びつけてから保存できる）
+    for (const name of ["保存", "次の未入力の証憑へ"]) {
+      const buttons = within(entry).getAllByRole("button", { name });
+      expect(buttons).toHaveLength(1);
+      expect(
+        link.compareDocumentPosition(buttons[0] as Node) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+    }
+    await userEvent.click(within(link).getByRole("button", { name: "仕訳に結びつける" }));
+    expect(await screen.findByRole("dialog")).toBeInTheDocument();
+  });
+
+  describe("追加の画面から「この証憑から仕訳を作る」", () => {
+    /** 追加の画面と、移り先の仕訳の入力（中身は持たない）だけの木 */
+    function renderNewWithJournal() {
+      const rootRoute = createRootRoute();
+      const journalRoute = createRoute({
+        getParentRoute: () => rootRoute,
+        path: "/e/$entityId/journals/new",
+      });
+      rootRoute.addChildren([
+        NewRoute.update({
+          id: "/e/$entityId/receipts/new",
+          path: "/e/$entityId/receipts/new",
+          getParentRoute: () => rootRoute,
+        } as Parameters<AnyRoute["update"]>[0]),
+        journalRoute,
+      ]);
+      return renderTree(rootRoute, "/e/e1/receipts/new");
+    }
+    const patchCalls = (calls: ApiCall[]) => calls.filter((c) => c.method === "PATCH");
+
+    it("未保存の金額を保存（PATCH）してから、仕訳の入力へ移る", async () => {
+      let current = receiptDetail(EMPTY);
+      const calls = mockApi({
+        [`POST ${LIST}`]: () => ok({ receipt: current }, 201),
+        [`GET ${DETAIL}`]: () => ok({ receipt: current }),
+        [`PATCH ${DETAIL}`]: ({ body }) => {
+          current = receiptDetail({ ...EMPTY, ...(body as object), version: 2, warnings: [] });
+          return ok({ receipt: current });
+        },
+      });
+      const { router, queryClient } = renderNewWithJournal();
+      await addFiles(["one.jpg"]);
+      const entry = await screen.findByRole("region", { name: "追加した証憑の値" });
+      const form = await within(entry).findByRole("form", { name: "証憑の値" });
+      await userEvent.type(within(form).getByLabelText("金額"), "1100");
+      await userEvent.click(within(entry).getByRole("button", { name: "この証憑から仕訳を作る" }));
+
+      await waitFor(() => expect(router.state.location.pathname).toBe("/e/e1/journals/new"));
+      expect(router.state.location.search).toEqual({ receiptId: RECEIPT_ID });
+      expect(patchCalls(calls).map((c) => c.body)).toEqual([{ version: 1, amount: 1100 }]);
+      // 仕訳の入力が使う詳細のキャッシュは、保存した値に置き換わっている
+      expect(queryClient.getQueryData(receiptKeys.detail("e1", RECEIPT_ID))).toMatchObject({
+        amount: 1100,
+      });
+    });
+
+    it("金額の欄で Enter を押すと、保存だけして移らない（Enter の既定のボタンは保存だけのもの）", async () => {
+      let current = receiptDetail(EMPTY);
+      const calls = mockApi({
+        [`POST ${LIST}`]: () => ok({ receipt: current }, 201),
+        [`GET ${DETAIL}`]: () => ok({ receipt: current }),
+        [`PATCH ${DETAIL}`]: ({ body }) => {
+          current = receiptDetail({ ...EMPTY, ...(body as object), version: 2, warnings: [] });
+          return ok({ receipt: current });
+        },
+      });
+      const { router } = renderNewWithJournal();
+      await addFiles(["one.jpg"]);
+      const entry = await screen.findByRole("region", { name: "追加した証憑の値" });
+      const form = await within(entry).findByRole("form", { name: "証憑の値" });
+      // 暗黙の送信（Enter）は、form が持つ最初の submit のボタンを押したことになる。
+      // 「この証憑から仕訳を作る」は form の外にあり文書の順で前なので、保存だけの見えないボタンを先頭に置く
+      const defaultButton = Array.from(
+        document.querySelectorAll<HTMLButtonElement>('button[type="submit"]'),
+      ).find((button) => button.form === form);
+      expect(defaultButton).toBeDefined();
+      expect(defaultButton?.hasAttribute("value")).toBe(false);
+      await userEvent.type(within(form).getByLabelText("金額"), "1100{enter}");
+
+      await waitFor(() =>
+        expect(patchCalls(calls).map((c) => c.body)).toEqual([{ version: 1, amount: 1100 }]),
+      );
+      expect(await screen.findByText("保存しました。")).toBeInTheDocument();
+      expect(router.state.location.pathname).toBe("/e/e1/receipts/new");
+    });
+
+    it("変更がなければ PATCH を送らずに移る", async () => {
+      const calls = mockApi({
+        [`POST ${LIST}`]: () => ok({ receipt: receiptDetail(EMPTY) }, 201),
+        [`GET ${DETAIL}`]: () => ok({ receipt: receiptDetail(EMPTY) }),
+      });
+      const { router } = renderNewWithJournal();
+      await addFiles(["one.jpg"]);
+      const entry = await screen.findByRole("region", { name: "追加した証憑の値" });
+      await within(entry).findByRole("form", { name: "証憑の値" });
+      await userEvent.click(within(entry).getByRole("button", { name: "この証憑から仕訳を作る" }));
+      await waitFor(() => expect(router.state.location.pathname).toBe("/e/e1/journals/new"));
+      expect(patchCalls(calls)).toHaveLength(0);
+    });
+
+    it("保存が失敗したら移らず、エラーを示す", async () => {
+      const calls = mockApi({
+        [`POST ${LIST}`]: () => ok({ receipt: receiptDetail(EMPTY) }, 201),
+        [`GET ${DETAIL}`]: () => ok({ receipt: receiptDetail(EMPTY) }),
+        [`PATCH ${DETAIL}`]: () => apiError(500, "RECEIPT_FILE_UNREADABLE", "保存できませんでした"),
+      });
+      const { router } = renderNewWithJournal();
+      await addFiles(["one.jpg"]);
+      const entry = await screen.findByRole("region", { name: "追加した証憑の値" });
+      const form = await within(entry).findByRole("form", { name: "証憑の値" });
+      await userEvent.type(within(form).getByLabelText("金額"), "1100");
+      await userEvent.click(within(entry).getByRole("button", { name: "この証憑から仕訳を作る" }));
+      expect(await within(entry).findByRole("alert")).toHaveTextContent(
+        "証憑のファイルを読み出せません",
+      );
+      expect(patchCalls(calls)).toHaveLength(1);
+      expect(router.state.location.pathname).toBe("/e/e1/receipts/new");
+      expect(within(form).getByLabelText("金額")).toHaveValue("1100");
+    });
   });
 
   it.each([
@@ -251,16 +436,17 @@ describe("証憑の追加と連続入力（T023）", () => {
     await addFiles(["one.jpg", "two.jpg"]);
     const form = await screen.findByRole("form", { name: "証憑の値" });
     await userEvent.type(within(form).getByLabelText("金額"), "1100");
-    await userEvent.click(within(form).getByRole("button", { name: "次の未入力の証憑へ" }));
-    expect(await within(form).findByRole("alert")).toHaveTextContent(
+    await userEvent.click(screen.getByRole("button", { name: "次の未入力の証憑へ" }));
+    const entry = screen.getByRole("region", { name: "追加した証憑の値" });
+    expect(await within(entry).findByRole("alert")).toHaveTextContent(
       "証憑のファイルを読み出せません",
     );
     expect(within(form).getByLabelText("金額")).toHaveValue("1100");
     fail = false;
-    await userEvent.click(within(form).getByRole("button", { name: "保存" }));
+    await userEvent.click(within(entry).getByRole("button", { name: "保存" }));
     await screen.findByText("保存しました。");
     await userEvent.type(within(form).getByLabelText("メモ"), "合成メモ");
-    await userEvent.click(within(form).getByRole("button", { name: "次の未入力の証憑へ" }));
+    await userEvent.click(screen.getByRole("button", { name: "次の未入力の証憑へ" }));
     await waitFor(() => expect(screen.getByLabelText("金額")).toHaveValue(""));
     expect(calls.filter((c) => c.method === "PATCH").at(-1)?.body).toEqual({
       version: 2,

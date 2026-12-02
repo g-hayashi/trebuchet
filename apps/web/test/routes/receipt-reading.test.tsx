@@ -6,6 +6,7 @@ import type { Account } from "@/features/accounts/api";
 import { Route as NewJournalRoute } from "@/routes/e/$entityId/journals/new";
 import { Route as ReceiptRoute } from "@/routes/e/$entityId/receipts/$receiptId";
 import { Route as ReceiptsRoute } from "@/routes/e/$entityId/receipts/new";
+import { accountLabel, pickAccount } from "../account-combobox";
 import { advance, fakeClockUser, useFakeClock } from "../fake-timers";
 import { account, ENTITY, uuid } from "../fixtures";
 import { type ApiCall, apiError, mockApi, ok } from "../mock-api";
@@ -212,6 +213,34 @@ describe("読み取りと候補", () => {
     expect(within(form).getByLabelText("取引先")).toHaveValue("");
   });
 
+  it("仕訳に結びついていれば、科目・税区分の候補は使わないと示す（仕訳の科目が優先）", async () => {
+    readingApi(
+      {
+        linkState: "linked",
+        journal: { id: uuid(9), journalNo: 12, date: "2026-10-21", status: "active" },
+      },
+      receiptReading({ id: uuid(1), candidates: CANDIDATES }),
+    );
+    renderDetail();
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "AI で読み取る" }));
+    const note = await screen.findByRole("region", { name: "AI の読み取り" });
+    await within(note).findByText(
+      "仕訳に結びついているため、科目・税区分の候補は使いません（仕訳の科目が優先です）。",
+    );
+    expect(note).toHaveTextContent("消耗品費");
+  });
+
+  it("結びついていなければ、科目・税区分の候補をそのまま示す", async () => {
+    readingApi(EMPTY, receiptReading({ id: uuid(1), candidates: CANDIDATES }));
+    renderDetail();
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "AI で読み取る" }));
+    const note = await screen.findByRole("region", { name: "AI の読み取り" });
+    await within(note).findByText("AI の候補です。確かめてから保存してください。");
+    expect(note).not.toHaveTextContent("候補は使いません");
+  });
+
   it("追加のときに読んだ記録（現在のファイルより後）があれば、開いたときに候補を使う。古いファイルの記録は使わない", async () => {
     mockApi({
       ...aiOn,
@@ -392,7 +421,7 @@ describe("証憑から仕訳を作るときの候補（readingId）", () => {
     });
     renderNew();
     const user = userEvent.setup();
-    expect(await screen.findByLabelText("1行目の勘定科目")).toHaveValue(supplies.id);
+    expect(await screen.findByLabelText("1行目の勘定科目")).toHaveValue(accountLabel(supplies));
     expect(screen.getByLabelText("1行目の税区分")).toHaveValue("PURCHASE_10");
     expect(screen.getByLabelText("2行目の勘定科目")).toHaveValue("");
     const note = screen.getByRole("note", { name: "AI の候補" });
@@ -400,7 +429,7 @@ describe("証憑から仕訳を作るときの候補（readingId）", () => {
     expect(note).toHaveTextContent("課税仕入 10%");
     expect(note).toHaveTextContent("文具の購入");
 
-    await user.selectOptions(screen.getByLabelText("2行目の勘定科目"), "普通預金");
+    await pickAccount(user, screen.getByLabelText("2行目の勘定科目"), "普通預金");
     await user.click(screen.getByRole("button", { name: "登録" }));
     await waitFor(() => expect(posts(calls, JOURNAL)).toHaveLength(1));
     const body = posts(calls, JOURNAL)[0]?.body as { readingId?: string; journal: unknown };
@@ -417,7 +446,7 @@ describe("証憑から仕訳を作るときの候補（readingId）", () => {
       ],
     });
     renderNew();
-    expect(await screen.findByLabelText("2行目の勘定科目")).toHaveValue(sales.id);
+    expect(await screen.findByLabelText("2行目の勘定科目")).toHaveValue(accountLabel(sales));
     expect(screen.getByLabelText("2行目の税区分")).toHaveValue("SALES_10");
     expect(screen.getByLabelText("1行目の勘定科目")).toHaveValue("");
   });
@@ -430,8 +459,8 @@ describe("証憑から仕訳を作るときの候補（readingId）", () => {
     const user = userEvent.setup();
     expect(await screen.findByLabelText("1行目の勘定科目")).toHaveValue("");
     expect(screen.queryByRole("note", { name: "AI の候補" })).not.toBeInTheDocument();
-    await user.selectOptions(screen.getByLabelText("1行目の勘定科目"), "消耗品費");
-    await user.selectOptions(screen.getByLabelText("2行目の勘定科目"), "普通預金");
+    await pickAccount(user, screen.getByLabelText("1行目の勘定科目"), "消耗品費");
+    await pickAccount(user, screen.getByLabelText("2行目の勘定科目"), "普通預金");
     await user.click(screen.getByRole("button", { name: "登録" }));
     await waitFor(() => expect(posts(calls, JOURNAL)).toHaveLength(1));
     expect(posts(calls, JOURNAL)[0]?.body).not.toHaveProperty("readingId");

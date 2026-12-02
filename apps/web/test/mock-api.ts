@@ -164,8 +164,7 @@ const DEFAULT_ENTITY_ROUTES: Record<string, Handler> = {
     ),
   "PUT /partners/:id/profile": ({ body }) =>
     ok({ partner: { id: "p-1", ...(body as { partner: object }).partner }, billingTerms: null }),
-  // 工数・請求書の一覧（US1）。仕訳の詳細は出所を読む（`:id` は 1 つのパスの区切り）
-  "GET /work-hours": () => ok({ entries: [] }),
+  // 請求書の一覧（US1）。仕訳の詳細は出所を読む（`:id` は 1 つのパスの区切り）
   "GET /invoices": () => ok({ invoices: [], outstandingByPartner: [] }),
   // 源泉徴収の一覧（013 US3）。該当なし
   "GET /withholding/:year": ({ path }) =>
@@ -195,6 +194,8 @@ const DEFAULT_ENTITY_ROUTES: Record<string, Handler> = {
   "POST /journals/ai-suggestion": () => ok({ suggestion: null }),
   // 請求書の詳細の消し込みの入力（US2）が入金先の科目・補助科目を読む
   "GET /accounts": () => ok({ accounts: [] }),
+  // 証憑の結びつけ先の候補（010）が取引先名を引く
+  "GET /partners": () => ok({ partners: [] }),
   "GET /accounts/:id/sub-accounts": () => ok({ subAccounts: [] }),
   // 定期仕訳（US3）。事業体の画面の上部の知らせが status を読む（`/recurring-journals/:id` より具体的なので先に当たる）
   "GET /recurring-journals": () => ok({ recurring: [] }),

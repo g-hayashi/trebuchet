@@ -14,7 +14,8 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { accountsQuery } from "@/features/accounts/api";
+import { AccountCombobox } from "@/features/accounts/AccountCombobox";
+import { type Account, accountsQuery } from "@/features/accounts/api";
 import { taxCategoriesQuery } from "@/features/entities/api";
 import { homeKeys } from "@/features/home/api";
 import type { QueryItem } from "@/lib/api";
@@ -57,9 +58,6 @@ type BulkItem = {
 type Outcome = { summary: string; failed: { label: string; message: string }[] };
 
 type StatementAccountItem = QueryItem<typeof statementAccountsQuery>;
-
-/** 相手の科目の選択肢。承認の入力の科目の欄に、行ごとに「有効な科目＋その行の科目」を出す */
-type AccountOption = { id: string; isActive: boolean; option: ReactNode };
 
 const NONE_PICKED: ReadonlySet<string> = new Set();
 
@@ -150,19 +148,6 @@ export function ReviewTable({
     for (const a of statementAccounts.data ?? []) if (!byName.has(a.name)) byName.set(a.name, a);
     return byName;
   }, [statementAccounts.data]);
-  const accountOptions = useMemo<AccountOption[] | undefined>(
-    () =>
-      accounts.data?.map((a) => ({
-        id: a.id,
-        isActive: a.isActive,
-        option: (
-          <option key={a.id} value={a.id}>
-            {a.name}
-          </option>
-        ),
-      })),
-    [accounts.data],
-  );
   const taxOptions = useMemo(
     () =>
       taxCategories.data?.map((t) => (
@@ -367,7 +352,7 @@ export function ReviewTable({
                   threshold={threshold}
                   edit={edits[s.id]}
                   statementAccount={statementAccountByName.get(s.accountName)}
-                  accountOptions={accountOptions}
+                  accounts={accounts.data}
                   taxOptions={taxOptions}
                   accountNames={accountNames}
                   detailOpen={detail?.id === s.id}
@@ -431,7 +416,8 @@ type StatementRowProps = {
   /** 一覧で選び直した相手の科目・税区分 */
   edit: CounterEdit | undefined;
   statementAccount: StatementAccountItem | undefined;
-  accountOptions: AccountOption[] | undefined;
+  /** 相手の科目を検索して選ぶ候補（有効な科目と、その行の科目） */
+  accounts: Account[] | undefined;
   taxOptions: ReactNode;
   accountNames: ReadonlyMap<string, string>;
   /** 「詳細」の確認をこの行の下に開いている */
@@ -454,7 +440,7 @@ const StatementRow = memo(function StatementRow({
   threshold,
   edit,
   statementAccount,
-  accountOptions,
+  accounts,
   taxOptions,
   accountNames,
   detailOpen,
@@ -470,6 +456,12 @@ const StatementRow = memo(function StatementRow({
   const proposal = proposalOf(s);
   const index = counterIndexOf(s, statementAccount);
   const counter = index === undefined ? undefined : c?.draft?.lines[index];
+  // 描画のたびに新しい Set を作らない（AccountCombobox の候補の計算を ID が変わるまで使い回す）
+  const counterAccountId = counter?.accountId;
+  const keepCounter = useMemo(
+    () => new Set(counterAccountId === undefined ? [] : [counterAccountId]),
+    [counterAccountId],
+  );
   const low =
     threshold !== undefined &&
     proposal === "draft" &&
@@ -501,17 +493,18 @@ const StatementRow = memo(function StatementRow({
         </TableCell>
         <TableCell className="text-right tabular-nums">{formatYen(s.amount)}</TableCell>
         <TableCell>
-          {counter !== undefined && accountOptions ? (
-            <NativeSelect
+          {counter !== undefined && accounts ? (
+            <AccountCombobox
               aria-label={`${s.content} の相手の科目`}
+              placeholder="コード・名前で検索"
+              accounts={accounts}
+              keep={keepCounter}
               value={edit?.accountId ?? counter.accountId}
               disabled={busy}
-              onChange={(e) => onEdit(s.id, { accountId: e.target.value })}
-            >
-              {accountOptions
-                .filter((a) => a.isActive || a.id === counter.accountId)
-                .map((a) => a.option)}
-            </NativeSelect>
+              onChange={(accountId) => {
+                if (accountId !== "") onEdit(s.id, { accountId });
+              }}
+            />
           ) : proposal === "draft" && c?.draft ? (
             <div className="grid gap-1 text-sm">
               <span>

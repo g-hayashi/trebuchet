@@ -135,3 +135,65 @@ export function dateInMonth(month: string, day: number): string {
 export function monthEnd(month: string): string {
   return dateInMonth(month, 31);
 }
+
+// --- 和暦・西暦の日付の文字列 ---
+
+/** 元号。`first`〜`last` が元号の期間（西暦の日付）、`base` は元年の西暦 */
+const ERAS = [
+  { names: ["令和", "R"], base: 2019, first: "2019-05-01", last: "9999-12-31" },
+  { names: ["平成", "H"], base: 1989, first: "1989-01-08", last: "2019-04-30" },
+] as const;
+
+// 西暦の年は 4 桁か 2 桁（2 桁は 2000 年代。`'26.11.6` のように先頭に ' を付けてもよい）
+const WESTERN_DATE_TEXT_RE = /^['’]?(\d{4}|\d{2})[-/.年](\d{1,2})[-/.月](\d{1,2})日?$/;
+const ERA_DATE_TEXT_RE = /^(令和|平成|R|H)(元|\d{1,2})[-/.年](\d{1,2})[-/.月](\d{1,2})日?$/i;
+/** 曜日の飾り（`(金)`・`(金曜日)`・`金曜日`・`(Fri)`・`Friday`。NFKC の後なので括弧は半角）。日付と合っているかは見ない */
+const WEEKDAY_TEXT_RE =
+  /\(\s*(?:[月火水木金土日]曜?日?|(?:mon|tue|wed|thu|fri|sat|sun)[a-z]*\.?)\s*\)|[月火水木金土日]曜日|(?<![a-z])(?:mon|tue|wed|thu|fri|sat|sun)[a-z]*\.?(?![a-z])/gi;
+/** 末尾の時刻（`14:23`・`14:23:05`・`14時23分`・`14時23分05秒`）。日付との間は空白か T（日・曜日の直後なら無くてもよい） */
+const TIME_TAIL_RE =
+  /(?:\s*[Tt]\s*|\s+|(?<=\D))(\d{1,2})(?::(\d{2})(?::(\d{2}))?|時(?:(\d{1,2})分(?:(\d{1,2})秒)?)?)\s*$/;
+
+/** 時刻の飾りとして読める値（時 0〜23、分・秒 0〜59）か */
+function isTimeOfDay(hour: string, minute = "0", second = "0"): boolean {
+  return Number(hour) <= 23 && Number(minute) <= 59 && Number(second) <= 59;
+}
+
+/**
+ * 証憑に書かれた日付の表記を `YYYY-MM-DD` にする。西暦（`2026-11-06`・`2026/11/6`・`2026.11.6`・
+ * `2026年11月6日`。2 桁の年 `26/11/06`・`'26.11.6` は 2000 年代）と令和・平成（`令和8年11月6日`・
+ * `令和元年5月1日`・`R8.11.6`・`H31.4.30`。2 桁の `令和08年` は和暦）を読む。末尾の曜日（`(金)`・`金曜日`・
+ * `(Fri)`）と時刻（`14:23`・`14:23:05`・`14時23分`。日付との間は空白か T）、前後の空白は無視する。
+ * 全角の数字・英字と空白は許す。元号の期間の外（令和元年 4/30、平成 31 年 5/1 など）、存在しない日付、
+ * 範囲外の時刻、年・月・日がそろわない表記は null（推測しない。010/FR-016）
+ */
+export function normalizeDateText(text: string): string | null {
+  let rest = text
+    .normalize("NFKC")
+    .replace(WEEKDAY_TEXT_RE, " ")
+    .replace(/^[\s,、]+|[\s,、]+$/g, "");
+  const time = TIME_TAIL_RE.exec(rest);
+  if (time !== null) {
+    const [, hour, minute, second, kanjiMinute, kanjiSecond] = time;
+    if (!isTimeOfDay(hour ?? "0", minute ?? kanjiMinute, second ?? kanjiSecond)) return null;
+    rest = rest.slice(0, time.index);
+  }
+  const s = rest.replace(/\s+/g, "");
+  const western = WESTERN_DATE_TEXT_RE.exec(s);
+  if (western !== null) {
+    const yearText = western[1] as string;
+    const year = yearText.length === 2 ? 2000 + Number(yearText) : Number(yearText);
+    const date = `${pad(year, 4)}-${pad(Number(western[2]))}-${pad(Number(western[3]))}`;
+    return isValidDate(date) ? date : null;
+  }
+  const era = ERA_DATE_TEXT_RE.exec(s);
+  if (era === null) return null;
+  const name = era[1]?.toUpperCase();
+  const def = ERAS.find((e) => e.names.some((n) => n === name));
+  const yearText = era[2];
+  if (def === undefined || yearText === undefined) return null;
+  const eraYear = yearText === "元" ? 1 : Number(yearText);
+  if (eraYear < 1) return null;
+  const date = `${pad(def.base + eraYear - 1, 4)}-${pad(Number(era[3]))}-${pad(Number(era[4]))}`;
+  return isValidDate(date) && date >= def.first && date <= def.last ? date : null;
+}

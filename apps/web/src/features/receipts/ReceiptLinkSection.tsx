@@ -9,6 +9,7 @@ import { invalidateLedger } from "@/lib/queries";
 import { linkClass } from "@/lib/styles";
 import { postReceiptUnlink } from "./api";
 import { LinkJournalDialog } from "./LinkJournalDialog";
+import type { ReceiptValues } from "./link-suggestion";
 
 /**
  * 証憑の詳細の「仕訳との結びつき」（010/US3、010/FR-010・011・013）。結びつける・付け替える・解除する・
@@ -18,9 +19,18 @@ import { LinkJournalDialog } from "./LinkJournalDialog";
 export function ReceiptLinkSection({
   entityId,
   receipt,
+  target,
+  formId,
 }: {
   entityId: string;
   receipt: ReceiptDetail;
+  /**
+   * 証憑の値のフォーム（`ReceiptFieldsForm`）の id。あれば「この証憑から仕訳を作る」はそのフォームを
+   * 送って保存してから移る。なければ（フォームのない呼び出し元）そのまま仕訳の入力へ移るリンク
+   */
+  formId?: string | undefined;
+  /** 値の入力欄にいま入っている値（未保存を含む）。仕訳の候補を探す基準にする */
+  target?: ReceiptValues | undefined;
 }) {
   const queryClient = useQueryClient();
   const [linking, setLinking] = useState(false);
@@ -60,16 +70,22 @@ export function ReceiptLinkSection({
               <Button variant="outline" onClick={() => setLinking(true)}>
                 {linkState === "linked" ? "付け替える" : "仕訳に結びつける"}
               </Button>
-              {linkState !== "linked" && (
-                <Link
-                  to="/e/$entityId/journals/new"
-                  params={{ entityId }}
-                  search={{ receiptId: receipt.id }}
-                  className={linkClass}
-                >
-                  この証憑から仕訳を作る
-                </Link>
-              )}
+              {linkState !== "linked" &&
+                (formId === undefined ? (
+                  <Link
+                    to="/e/$entityId/journals/new"
+                    params={{ entityId }}
+                    search={{ receiptId: receipt.id }}
+                    className={linkClass}
+                  >
+                    この証憑から仕訳を作る
+                  </Link>
+                ) : (
+                  // 値のフォームを先に保存してから仕訳の入力へ移る（移るのはフォームの onCreateJournal）
+                  <button type="submit" form={formId} value="journal" className={linkClass}>
+                    この証憑から仕訳を作る
+                  </button>
+                ))}
               {linkState !== "none" && (
                 <Button variant="outline" onClick={() => setUnlinking(true)}>
                   結びつきを解除
@@ -82,6 +98,7 @@ export function ReceiptLinkSection({
       <LinkJournalDialog
         entityId={entityId}
         receipt={receipt}
+        target={target}
         open={linking}
         onClose={() => setLinking(false)}
       />

@@ -13,6 +13,7 @@ import {
   monthEnd,
   monthIndex,
   monthOfDate,
+  normalizeDateText,
 } from "../src/dates.ts";
 
 // R8、INV-35 の予定日、US3 Acceptance 1・3
@@ -205,6 +206,251 @@ describe("addBusinessDays（010/R2）", () => {
           expect(weekdays).toBe(n);
         },
       ),
+    );
+  });
+});
+
+describe("normalizeDateText（和暦・西暦の表記を YYYY-MM-DD にする。010）", () => {
+  it("西暦の表記", () => {
+    for (const text of [
+      "2026-11-06",
+      "2026/11/6",
+      "2026.11.6",
+      "2026年11月6日",
+      "２０２６年１１月６日",
+      " 2026 / 11 / 06 ",
+    ]) {
+      expect(normalizeDateText(text)).toBe("2026-11-06");
+    }
+  });
+
+  it("令和・平成の表記（全角・英字・空白・元年を許す）", () => {
+    expect(normalizeDateText("令和8年11月6日")).toBe("2026-11-06");
+    expect(normalizeDateText("令和 8 年 11 月 6 日")).toBe("2026-11-06");
+    expect(normalizeDateText("令和８年１１月６日")).toBe("2026-11-06");
+    expect(normalizeDateText("R8.11.6")).toBe("2026-11-06");
+    expect(normalizeDateText("R8/11/6")).toBe("2026-11-06");
+    expect(normalizeDateText("Ｒ８．１１．６")).toBe("2026-11-06");
+    expect(normalizeDateText("r8.11.6")).toBe("2026-11-06");
+    expect(normalizeDateText("令和元年5月1日")).toBe("2019-05-01");
+    expect(normalizeDateText("R1.12.31")).toBe("2019-12-31");
+    expect(normalizeDateText("平成31年4月30日")).toBe("2019-04-30");
+    expect(normalizeDateText("H31.4.30")).toBe("2019-04-30");
+    expect(normalizeDateText("平成元年1月8日")).toBe("1989-01-08");
+    expect(normalizeDateText("平成30年12月1日")).toBe("2018-12-01");
+  });
+
+  it("元号の範囲外・存在しない日付・読めない文字列は null", () => {
+    for (const text of [
+      "令和元年4月30日", // 平成 31 年
+      "R1.4.30",
+      "平成31年5月1日", // 令和元年
+      "H31.5.1",
+      "平成元年1月7日", // 昭和 64 年
+      "令和0年1月1日",
+      "令和8年2月30日",
+      "2026-02-30",
+      "2026年13月1日",
+      "令和8年",
+      "令和元年",
+      "2026-11",
+      "11月6日",
+      "昭和60年1月1日",
+      "",
+      "不明",
+    ]) {
+      expect(normalizeDateText(text)).toBeNull();
+    }
+  });
+
+  it("YYYY-MM-DD の日付は令和・平成の表記にしても同じ日付に戻る（性質）", () => {
+    const pad2 = (n: number) => n.toString().padStart(2, "0");
+    const toFullWidth = (s: string) =>
+      s.replace(/[0-9]/g, (c) => String.fromCharCode(c.charCodeAt(0) + 0xfee0));
+    fc.assert(
+      fc.property(
+        fc.integer({ min: 0, max: 30_000 }),
+        fc.constantFrom("kanji", "kanjiFull", "dot", "slash"),
+        (offset, style) => {
+          const date = addDays("2019-05-01", offset);
+          const [y, m, d] = date.split("-").map(Number) as [number, number, number];
+          const year = y - 2018;
+          const text =
+            style === "kanji"
+              ? `令和${year === 1 ? "元" : year}年${m}月${d}日`
+              : style === "kanjiFull"
+                ? toFullWidth(`令和${year}年${pad2(m)}月${pad2(d)}日`)
+                : style === "dot"
+                  ? `R${year}.${m}.${d}`
+                  : `R${year}/${pad2(m)}/${pad2(d)}`;
+          expect(normalizeDateText(text)).toBe(date);
+        },
+      ),
+    );
+    fc.assert(
+      fc.property(
+        fc.integer({ min: 0, max: daysBetween("1989-01-08", "2019-04-30") }),
+        (offset) => {
+          const date = addDays("1989-01-08", offset); // 〜 2019-04-30
+          const [y, m, d] = date.split("-").map(Number) as [number, number, number];
+          expect(normalizeDateText(`平成${y - 1988}年${m}月${d}日`)).toBe(date);
+          expect(normalizeDateText(`H${y - 1988}.${m}.${d}`)).toBe(date);
+          expect(normalizeDateText(`${y}/${m}/${d}`)).toBe(date);
+        },
+      ),
+    );
+  });
+
+  it("曜日・時刻・前後の空白のついた表記", () => {
+    for (const text of [
+      "2026/11/06(金)",
+      "2026/11/06（金）",
+      "2026/11/06 (金)",
+      "2026年11月6日(金)",
+      "2026年11月6日（金）",
+      "2026年11月6日金曜日",
+      "2026年11月6日 金曜日",
+      "2026/11/06(Fri)",
+      "2026/11/06 Fri",
+      "2026-11-06 Friday",
+      "Fri, 2026/11/06",
+      "2026/11/06(月)", // 曜日が合っているかは見ない
+      "2026/11/06 14:23",
+      "2026/11/06 14:23:05",
+      "2026/11/06  14:23",
+      "2026/11/06T14:23:05",
+      "2026-11-06T14:23",
+      "2026年11月6日 14時23分",
+      "2026年11月6日14時23分",
+      "2026年11月6日 14時23分05秒",
+      "2026年11月6日（金）14:23",
+      "2026/11/06(金) 14:23",
+      "2026/11/06 (Fri) 14:23:05",
+      "２０２６／１１／０６（金）１４：２３",
+      "  2026/11/06 14:23  ",
+      "\t2026/11/6(金)\n",
+    ]) {
+      expect(normalizeDateText(text), text).toBe("2026-11-06");
+    }
+    expect(normalizeDateText("令和8年11月6日(金) 14:23")).toBe("2026-11-06");
+    expect(normalizeDateText("R8.11.6 (Fri) 14:23")).toBe("2026-11-06");
+  });
+
+  it("2 桁の西暦の年は 2000 年代として読む", () => {
+    for (const text of [
+      "26/11/06",
+      "26/11/6",
+      "26.11.6",
+      "26-11-06",
+      "26年11月6日",
+      "'26.11.6",
+      "’26.11.6",
+      "'26/11/06(金) 14:23",
+      "26年11月6日（金）",
+    ]) {
+      expect(normalizeDateText(text), text).toBe("2026-11-06");
+    }
+    expect(normalizeDateText("00/01/01")).toBe("2000-01-01");
+    expect(normalizeDateText("99.12.31")).toBe("2099-12-31");
+  });
+
+  it("令和の 2 桁の年は和暦として読む（2 桁の西暦と混ざらない）", () => {
+    expect(normalizeDateText("令和08年11月6日")).toBe("2026-11-06");
+    expect(normalizeDateText("R08.11.06")).toBe("2026-11-06");
+    expect(normalizeDateText("令和08年11月6日(金) 14:23")).toBe("2026-11-06");
+    expect(normalizeDateText("08年11月6日")).toBe("2008-11-06"); // 元号がなければ西暦
+  });
+
+  it("曜日・時刻がついても、年がない・範囲外・昭和は null", () => {
+    for (const text of [
+      "11月6日(金)",
+      "11/6 14:23",
+      "11月6日 14時23分",
+      "昭和60年1月1日(火)",
+      "S60.1.1 14:23",
+      "2026/02/30 14:23",
+      "26/13/01",
+      "26/11/31(金)",
+      "2026/11/06 25:00",
+      "2026/11/06 14:60",
+      "2026/11/06 14:23:61",
+      "令和元年4月30日(火)",
+      "14:23",
+      "(金)",
+      "金曜日",
+      "2026/11/06 14:23 不明",
+      "2026/11/06 14",
+    ]) {
+      expect(normalizeDateText(text), text).toBeNull();
+    }
+  });
+
+  it("西暦の日付に曜日・時刻・空白の飾りを付けても同じ日付に戻る（性質）", () => {
+    const pad2 = (n: number) => n.toString().padStart(2, "0");
+    const weekdayJa = ["日", "月", "火", "水", "木", "金", "土"] as const;
+    const weekdayEn = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"] as const;
+    const parenPairs = [
+      ["(", ")"],
+      ["（", "）"],
+    ] as const;
+    fc.assert(
+      fc.property(
+        fc.integer({ min: 0, max: 36_500 }),
+        fc.constantFrom("hyphen", "slash", "dot", "kanji"),
+        fc.boolean(), // 月日を 2 桁に埋める
+        fc.constantFrom("none", "paren", "fullParen", "ja", "en", "enParen"),
+        fc.integer({ min: 0, max: 6 }), // 曜日（日付と合っていなくてよい）
+        fc.constantFrom("none", "colon", "colonSec", "kanji"),
+        fc.integer({ min: 0, max: 23 }),
+        fc.integer({ min: 0, max: 59 }),
+        fc.integer({ min: 0, max: 59 }),
+        fc.constantFrom(" ", "  ", "T", " T "),
+        fc.constantFrom("", " ", "\t", "　"),
+        (offset, style, padded, wd, wdIndex, timeStyle, hh, mm, ss, sep, margin) => {
+          const date = addDays("2000-01-01", offset);
+          const [y, m, d] = date.split("-").map(Number) as [number, number, number];
+          const ms = padded ? pad2(m) : String(m);
+          const ds = padded ? pad2(d) : String(d);
+          const base =
+            style === "hyphen"
+              ? `${y}-${ms}-${ds}`
+              : style === "slash"
+                ? `${y}/${ms}/${ds}`
+                : style === "dot"
+                  ? `${y}.${ms}.${ds}`
+                  : `${y}年${ms}月${ds}日`;
+          const ja = weekdayJa[wdIndex] as string;
+          const en = weekdayEn[wdIndex] as string;
+          const [open, close] = parenPairs[wd === "fullParen" ? 1 : 0] as readonly [string, string];
+          const weekday =
+            wd === "paren" || wd === "fullParen"
+              ? `${open}${ja}${close}`
+              : wd === "ja"
+                ? `${ja}曜日`
+                : wd === "en"
+                  ? en
+                  : wd === "enParen"
+                    ? `(${en})`
+                    : "";
+          const time =
+            timeStyle === "colon"
+              ? `${hh}:${pad2(mm)}`
+              : timeStyle === "colonSec"
+                ? `${pad2(hh)}:${pad2(mm)}:${pad2(ss)}`
+                : timeStyle === "kanji"
+                  ? `${hh}時${pad2(mm)}分`
+                  : "";
+          // 曜日は日付の直後（空白があってもよい）、時刻はその後。ISO の T は曜日がないときだけ
+          const withWeekday =
+            weekday === "" ? base : `${base}${weekday === en ? " " : ""}${weekday}`;
+          const text =
+            time === ""
+              ? withWeekday
+              : `${withWeekday}${weekday === "" ? sep : sep.replaceAll("T", "")}${time}`;
+          expect(normalizeDateText(`${margin}${text}${margin}`), text).toBe(date);
+        },
+      ),
+      { numRuns: 500 },
     );
   });
 });

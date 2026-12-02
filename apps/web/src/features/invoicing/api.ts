@@ -43,10 +43,6 @@ export const putInvoiceSettings = async (
 // ---- 工数・請求書（005/US1。005 contracts §3、§6.1） ----
 
 export const invoiceKeys = {
-  /** 全ての月の工数（取引先を登録・編集したあとの読み直し用の接頭辞） */
-  workHoursAll: (entityId: string) => ["entities", entityId, "work-hours"] as const,
-  workHours: (entityId: string, month: string) =>
-    ["entities", entityId, "work-hours", month] as const,
   invoices: (entityId: string) => ["entities", entityId, "invoices"] as const,
   invoiceList: (entityId: string, filters: InvoiceFilters) =>
     ["entities", entityId, "invoices", "list", filters] as const,
@@ -65,15 +61,10 @@ export type InvoiceFilters = {
   status?: InvoiceListStatus | undefined;
 };
 
-/** 対象月の工数（005/§3.1）。時間単価型の有効な取引先ごと。未入力は `hours: null` */
-export const workHoursQuery = (entityId: string, month: string) =>
-  queryOptions({
-    queryKey: invoiceKeys.workHours(entityId, month),
-    queryFn: async () =>
-      (await unwrap(await entityApi["work-hours"].$get({ param: { entityId }, query: { month } })))
-        .entries,
-  });
-
+/**
+ * 対象月の工数を保存する（005/§3.2）。送った取引先だけを上書きし、他の取引先の工数は変えない。
+ * 請求書を作る画面で、工数が未入力の取引先の時間を入れるのに使う
+ */
 export const putWorkHours = async (
   entityId: string,
   month: string,

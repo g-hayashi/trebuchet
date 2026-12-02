@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
 import { RECEIPT_MAX_BYTES, type ReceiptCategory, type ReceiptDetail } from "@trebuchet/schema";
 import { type FormEvent, useId, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -12,8 +12,10 @@ import { describeError } from "@/lib/api-errors";
 import { getStored, setStored, storageKeys } from "@/lib/local-storage";
 import { postReceipt, receiptKeys, receiptQuery } from "./api";
 import { RECEIPT_MAX_MB, warningText } from "./labels";
+import type { ReceiptValues } from "./link-suggestion";
 import { ReceiptFieldsForm } from "./ReceiptFieldsForm";
 import { CategoryFieldset, duplicateOf } from "./ReceiptFormParts";
+import { ReceiptLinkSection } from "./ReceiptLinkSection";
 import { ReceiptReadingNote } from "./ReceiptReadingNote";
 import { ReceiptViewer } from "./ReceiptViewer";
 import { useAutoReceiptReading, useReceiptReading } from "./reading";
@@ -116,6 +118,18 @@ export function ReceiptUpload({ entityId }: { entityId: string }) {
                 JPEG・PNG・HEIC・PDF（1件 {RECEIPT_MAX_MB} MB
                 まで）。スマホでは写真の撮影も選べます。
               </p>
+              {/* タッチ端末（pointer: coarse）だけに出す。UA 判定はしない */}
+              <div className="mt-2 hidden min-w-0 gap-1 pointer-coarse:grid">
+                <Label htmlFor={`${id}-camera`}>カメラで撮る</Label>
+                <Input
+                  id={`${id}-camera`}
+                  type="file"
+                  accept="image/*"
+                  capture="environment"
+                  disabled={pending}
+                  onChange={(event) => setFiles(Array.from(event.currentTarget.files ?? []))}
+                />
+              </div>
               <p className="break-all text-sm" aria-live="polite">
                 {files.length
                   ? `${files.length}件: ${files.map((file) => file.name).join("、")}`
@@ -155,9 +169,7 @@ export function ReceiptUpload({ entityId }: { entityId: string }) {
                 {result.receipt ? (
                   <>
                     <p>追加しました。</p>
-                    {result.receipt.warnings.map((warning) => (
-                      <p key={warning.code}>{warningText(warning)}</p>
-                    ))}
+                    <ReceiptWarnings entityId={entityId} initial={result.receipt} />
                     <Link
                       to="/e/$entityId/receipts/$receiptId"
                       params={{ entityId, receiptId: result.receipt.id }}
@@ -210,6 +222,19 @@ export function ReceiptUpload({ entityId }: { entityId: string }) {
   );
 }
 
+/**
+ * 追加の結果の警告。追加した時点の値ではなく、詳細のキャッシュの最新（値の保存で置き換わる）を示す。
+ * 自分では読み込まない（読み込みは値の入力の側が行う）
+ */
+function ReceiptWarnings({ entityId, initial }: { entityId: string; initial: ReceiptDetail }) {
+  const { data } = useQuery({
+    ...receiptQuery(entityId, initial.id),
+    initialData: initial,
+    enabled: false,
+  });
+  return data.warnings.map((warning) => <p key={warning.code}>{warningText(warning)}</p>);
+}
+
 function ReceiptEntry({
   entityId,
   initial,
@@ -222,6 +247,20 @@ function ReceiptEntry({
   const query = useQuery({ ...receiptQuery(entityId, initial.id), initialData: initial });
   const receipt = query.data;
   const { usable } = useReceiptReading(receipt);
+  // 保存のボタンは仕訳との結びつきの下に置く（値を入れて結びつけてから保存・次へ進める）
+  const [actions, setActions] = useState<HTMLDivElement | null>(null);
+  // 入力欄にいま入っている値（仕訳の候補を探す基準）
+  const [values, setValues] = useState<ReceiptValues>();
+  // 「この証憑から仕訳を作る」は値のフォームを保存してから仕訳の入力へ移る
+  const formId = useId();
+  const navigate = useNavigate();
+  // 保存した値は詳細のキャッシュに置き換わった後なので、仕訳の入力はその値を初期値に使う
+  const createJournal = () =>
+    void navigate({
+      to: "/e/$entityId/journals/new",
+      params: { entityId },
+      search: { receiptId: receipt.id },
+    });
   return (
     <section aria-label="追加した証憑の値" className="grid gap-4">
       <h2 className="text-lg font-semibold">値を入力</h2>
@@ -233,9 +272,21 @@ function ReceiptEntry({
             entityId={entityId}
             receipt={receipt}
             reading={usable}
+            formId={formId}
             onNext={onNext}
+            onCreateJournal={createJournal}
+            onValuesChange={setValues}
+            actionsTarget={actions}
           />
           <ReceiptReadingNote entityId={entityId} receipt={receipt} />
+          {/* 追加した時点で証憑は保存済みなので、一覧に戻らずここで結びつけられる */}
+          <ReceiptLinkSection
+            entityId={entityId}
+            receipt={receipt}
+            target={values}
+            formId={formId}
+          />
+          <div ref={setActions} />
         </div>
       </div>
     </section>
