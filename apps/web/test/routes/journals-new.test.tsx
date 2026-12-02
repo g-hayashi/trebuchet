@@ -420,7 +420,10 @@ describe("仕訳の入力画面（US2）", () => {
     await renderNewJournal();
     const input = await screen.findByLabelText("1行目の勘定科目");
     await user().click(input);
-    const names = within(input.parentElement as HTMLElement)
+    // 候補の一覧は body への portal。入力欄の aria-controls から引く
+    const names = within(
+      document.getElementById(input.getAttribute("aria-controls") ?? "") as HTMLElement,
+    )
       .getAllByRole("option")
       .map((o) => o.textContent);
     expect(names.some((n) => n?.endsWith(" 消耗品費"))).toBe(true);

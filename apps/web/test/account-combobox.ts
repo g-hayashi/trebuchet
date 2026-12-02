@@ -11,8 +11,9 @@ export const accountLabel = (account: Pick<Account, "code" | "name">) =>
 /** 入力欄を開き、名前が一致する候補を選ぶ（候補は 1 つの入力欄しか開かない） */
 export async function pickAccount(u: UserEvent, input: HTMLElement, name: string) {
   await u.click(input);
-  const root = input.parentElement as HTMLElement;
-  const options = within(root).getAllByRole("option");
+  // 候補の一覧は body への portal なので、入力欄の aria-controls から引く
+  const list = document.getElementById(input.getAttribute("aria-controls") ?? "") as HTMLElement;
+  const options = within(list).getAllByRole("option");
   const option = options.find((o) => o.textContent?.endsWith(` ${name}`));
   if (!option) throw new Error(`科目の候補に「${name}」がありません`);
   await u.click(option);
