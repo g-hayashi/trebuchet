@@ -818,6 +818,129 @@ describe("案ができた時間単価の取引先の保存済みの工数を直�
     expect(screen.queryByLabelText("株式会社A の時間")).not.toBeInTheDocument();
   });
 
+  /** 工数を 4.5 に直して保存する（PUT と再生成の応答は呼び出し側で止められる） */
+  async function saveHours(u: ReturnType<typeof userEvent.setup>) {
+    const group = await screen.findByRole("group", { name: "株式会社A の工数" });
+    await u.click(within(group).getByRole("button", { name: "工数を直す" }));
+    const hours = screen.getByLabelText("株式会社A の時間");
+    await u.clear(hours);
+    await u.type(hours, "4.5");
+    await u.click(screen.getByRole("button", { name: "この時間で案を作り直す" }));
+  }
+
+  const issueButtons = () => screen.getAllByRole("button", { name: "発行する" });
+  const deferred = () => {
+    let resolve: (reply: ApiReply) => void = () => {};
+    const promise = new Promise<ApiReply>((r) => {
+      resolve = r;
+    });
+    return { promise, resolve };
+  };
+
+  it("工数の保存中は、全部の案の発行が無効で「案を作り直しています」と示す。保存に失敗したら戻す", async () => {
+    const put = deferred();
+    setupFix({ [putPath]: () => put.promise });
+    const u = user();
+    await makeDrafts(u);
+    await screen.findByRole("region", { name: "請求書の案（B 商事）" });
+    await waitFor(() =>
+      expect(issueButtons().every((b) => !b.hasAttribute("disabled"))).toBe(true),
+    );
+
+    await saveHours(u);
+    expect(await screen.findByText(/案を作り直しています/)).toBeInTheDocument();
+    expect(issueButtons()).toHaveLength(2);
+    for (const b of issueButtons()) expect(b).toBeDisabled();
+
+    await act(async () => {
+      put.resolve(apiError(409, "PERIOD_CLOSED", "締め済みです"));
+      await put.promise;
+    });
+    expect(await screen.findByRole("alert")).toHaveTextContent("締め済み");
+    expect(screen.queryByText(/案を作り直しています/)).not.toBeInTheDocument();
+    await waitFor(() =>
+      expect(issueButtons().every((b) => !b.hasAttribute("disabled"))).toBe(true),
+    );
+  });
+
+  it("案の再生成中も発行できず、成功すると新しい案で発行できる", async () => {
+    const regen = deferred();
+    let drafts = 0;
+    setupFix({
+      [`POST ${BASE}/invoices/drafts`]: () => {
+        drafts += 1;
+        if (drafts === 1) return ok({ drafts: [hourlyDraft(), monthlyDraft], skipped: [] });
+        return regen.promise;
+      },
+    });
+    const u = user();
+    await makeDrafts(u);
+    await screen.findByRole("region", { name: "請求書の案（B 商事）" });
+    await waitFor(() =>
+      expect(issueButtons().every((b) => !b.hasAttribute("disabled"))).toBe(true),
+    );
+
+    await saveHours(u);
+    await waitFor(() => expect(drafts).toBe(2));
+    expect(screen.getByText(/案を作り直しています/)).toBeInTheDocument();
+    for (const b of issueButtons()) expect(b).toBeDisabled();
+
+    await act(async () => {
+      regen.resolve(
+        ok({
+          drafts: [
+            hourlyDraft({
+              items: [
+                {
+                  name: "システム開発",
+                  quantity: 4.5,
+                  unit: "時間",
+                  unitPrice: 10_000,
+                  amount: 45_000,
+                  taxCategory: "SALES_10",
+                  taxRate: 10,
+                },
+              ],
+            }),
+            monthlyDraft,
+          ],
+          skipped: [],
+        }),
+      );
+      await regen.promise;
+    });
+    const region = await screen.findByRole("region", { name: "請求書の案（株式会社A）" });
+    await waitFor(() => expect(within(region).getByLabelText("数量 1")).toHaveValue(4.5));
+    expect(screen.queryByText(/案を作り直しています/)).not.toBeInTheDocument();
+    await waitFor(() =>
+      expect(issueButtons().every((b) => !b.hasAttribute("disabled"))).toBe(true),
+    );
+  });
+
+  it("案の再生成に失敗したら、旧案は発行できないまま、エラーと作り直しの案内を示す", async () => {
+    let drafts = 0;
+    setupFix({
+      [`POST ${BASE}/invoices/drafts`]: () => {
+        drafts += 1;
+        return drafts === 1
+          ? ok({ drafts: [hourlyDraft(), monthlyDraft], skipped: [] })
+          : apiError(409, "PERIOD_CLOSED", "締め済みです");
+      },
+    });
+    const u = user();
+    await makeDrafts(u);
+    await screen.findByRole("region", { name: "請求書の案（B 商事）" });
+    await waitFor(() =>
+      expect(issueButtons().every((b) => !b.hasAttribute("disabled"))).toBe(true),
+    );
+
+    await saveHours(u);
+    expect(await screen.findByRole("alert")).toHaveTextContent("締め済み");
+    expect(screen.getByText(/内容を確認する.*で作り直してください/)).toBeInTheDocument();
+    expect(screen.queryByText(/案を作り直しています/)).not.toBeInTheDocument();
+    for (const b of issueButtons()) expect(b).toBeDisabled();
+  });
+
   it("0.5 時間単位でない時間は送らない", async () => {
     const calls = setupFix();
     const u = user();

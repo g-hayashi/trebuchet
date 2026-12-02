@@ -25,6 +25,8 @@ function HoursForm({
   partnerName,
   initialHours,
   submitLabel = "この時間で案を作る",
+  onSaveStart,
+  onSaveFailed,
   onSaved,
   onCancel,
 }: {
@@ -35,6 +37,10 @@ function HoursForm({
   /** 入力欄の初めの値（保存済みの工数を直すとき） */
   initialHours?: number;
   submitLabel?: string;
+  /** 保存を始めたとき。案が古くなる可能性があるので、新しい案ができるまで発行を止める */
+  onSaveStart: () => void;
+  /** 保存に失敗したとき（工数は変わっていないので、案は古くない） */
+  onSaveFailed: () => void;
   onSaved: () => void;
   onCancel?: () => void;
 }) {
@@ -43,6 +49,8 @@ function HoursForm({
   const [error, setError] = useState<string>();
   const save = useMutation({
     mutationFn: (hours: number) => putWorkHours(entityId, month, [{ partnerId, hours }]),
+    onMutate: onSaveStart,
+    onError: onSaveFailed,
     onSuccess: onSaved,
   });
   const onSubmit = (e: FormEvent) => {
@@ -93,6 +101,8 @@ function SavedHours({
   partnerId,
   partnerName,
   hours,
+  onSaveStart,
+  onSaveFailed,
   onSaved,
 }: {
   entityId: string;
@@ -100,6 +110,8 @@ function SavedHours({
   partnerId: string;
   partnerName: string;
   hours: number;
+  onSaveStart: () => void;
+  onSaveFailed: () => void;
   onSaved: () => void;
 }) {
   const [editing, setEditing] = useState(false);
@@ -125,6 +137,8 @@ function SavedHours({
             partnerName={partnerName}
             initialHours={hours}
             submitLabel="この時間で案を作り直す"
+            onSaveStart={onSaveStart}
+            onSaveFailed={onSaveFailed}
             onSaved={onSaved}
             onCancel={() => setEditing(false)}
           />
@@ -151,6 +165,7 @@ export function InvoiceDraftList({
   inactivePartnerIds,
   issuedInvoices,
   onHoursSaved,
+  rebuildFailed = false,
 }: {
   entityId: string;
   /** 案の対象月。工数の保存の月 */
@@ -158,12 +173,26 @@ export function InvoiceDraftList({
   result: InvoiceDraftResult;
   /** 工数を保存したあとに呼ぶ（案の作り直し） */
   onHoursSaved: () => void;
+  /** 工数を保存したあとの案の作り直しが失敗した */
+  rebuildFailed?: boolean;
   partnerNames: Map<string, string>;
   /** 使用停止の取引先。案にも「作れなかった」の知らせにも出さない（011 FR-033） */
   inactivePartnerIds?: ReadonlySet<string>;
   /** 発行済み（未取消）の請求書。キーは `${partnerId}-${対象月}` */
   issuedInvoices?: ReadonlyMap<string, { id: string; invoiceNo: string }>;
 }) {
+  // 工数の保存を始めてから新しい案に置き換わるまで、今の案は古いかもしれない（どの案の数量が変わるかは
+  // 作り直すまで分からない）ので、全部の案の発行を止める。新しい案ができると key が変わり、この状態ごと作り直される
+  const [phase, setPhase] = useState<"idle" | "saving" | "rebuilding">("idle");
+  const stale = phase !== "idle";
+  const hoursHandlers = {
+    onSaveStart: () => setPhase("saving"),
+    onSaveFailed: () => setPhase("idle"),
+    onSaved: () => {
+      setPhase("rebuilding");
+      onHoursSaved();
+    },
+  };
   const nameOf = (partnerId: string) => partnerNames.get(partnerId) ?? partnerId;
   const active = (partnerId: string) => !inactivePartnerIds?.has(partnerId);
   const drafts = result.drafts.filter((d) => active(d.partnerId));
@@ -174,6 +203,13 @@ export function InvoiceDraftList({
   const primaryKey = drafts.map(keyOf).find((key) => !issuedInvoices?.has(key));
   return (
     <div className="grid gap-4">
+      {stale && (
+        <p role="status" className="text-sm text-muted-foreground">
+          {phase === "rebuilding" && rebuildFailed
+            ? "案を作り直せませんでした。「内容を確認する」で作り直してください（作り直すまで、今の案は発行できません）"
+            : "案を作り直しています。作り直すまで、今の案は発行できません"}
+        </p>
+      )}
       {drafts.length === 0 && (
         <p className="text-sm text-muted-foreground">この月の請求書の案はありません。</p>
       )}
@@ -188,7 +224,7 @@ export function InvoiceDraftList({
                 partnerId={draft.partnerId}
                 partnerName={nameOf(draft.partnerId)}
                 hours={hours}
-                onSaved={onHoursSaved}
+                {...hoursHandlers}
               />
             )}
             <InvoiceDraftEditor
@@ -197,6 +233,7 @@ export function InvoiceDraftList({
               partnerName={nameOf(draft.partnerId)}
               existing={issuedInvoices?.get(keyOf(draft))}
               primary={keyOf(draft) === primaryKey}
+              locked={stale}
             />
           </div>
         );
@@ -213,7 +250,7 @@ export function InvoiceDraftList({
                 month={month}
                 partnerId={s.partnerId}
                 partnerName={nameOf(s.partnerId)}
-                onSaved={onHoursSaved}
+                {...hoursHandlers}
               />
             </li>
           ))}

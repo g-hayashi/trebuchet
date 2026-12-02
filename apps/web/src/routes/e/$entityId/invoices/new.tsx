@@ -113,6 +113,7 @@ function NewInvoicesPage() {
           entityId={entityId}
           month={month}
           result={made.result}
+          rebuildFailed={create.isError}
           onHoursSaved={() => {
             create.reset();
             create.mutate();
