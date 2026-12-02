@@ -23,6 +23,7 @@ import { journalCandidatesQuery, postReceiptLink } from "./api";
 import { LinkJournalRow } from "./LinkJournalRow";
 import {
   buildJournalCandidates,
+  CANDIDATE_LIMIT,
   CANDIDATE_VISIBLE_COUNT,
   CANDIDATE_WINDOW_DAYS,
   debitTotal,
@@ -159,11 +160,12 @@ function LinkJournalDialogBody({ entityId, receipt, target, onClose }: DialogPro
       )
     : candidates.data;
   const poolPending = nearby.isPending || (nearby.isError && candidates.isPending);
+  // 取引先・科目の根拠は全件で評価してから、上限の件数に絞る（絞ってから評価すると、一致する仕訳が落ちる）
   const ranked = rankCandidates(
     pool ?? [],
     { partnerName: linkTarget.partnerName, accountCode: usable?.candidates.accountCode ?? null },
     (c) => describe(c.journal.id),
-  );
+  ).slice(0, CANDIDATE_LIMIT);
   const shown = ranked.slice(0, visibleCount);
   const hiddenCount = ranked.length - shown.length;
 

@@ -84,7 +84,9 @@ const daysBetween = (from: string, to: string) =>
 /**
  * 前後の仕訳から候補を作る。server の `rankJournalCandidates`（packages/domain/src/receipts/candidates.ts）と
  * 同じ規則: 基準日 ± `CANDIDATE_WINDOW_DAYS` 日の取消でない仕訳を、
- * ①借方合計 = 金額 ②日付の差 ③金額の差 ④仕訳番号 の順に並べ、上位 `CANDIDATE_LIMIT` 件
+ * ①借方合計 = 金額 ②日付の差 ③金額の差 ④仕訳番号 の順に並べる。
+ * 件数は切り詰めない: 同額の仕訳が上限より多いとき、取引先・科目が一致する仕訳が落ちないように、
+ * 呼び出し側が `rankCandidates` で根拠を評価したあとに `CANDIDATE_LIMIT` 件に絞る
  */
 export function buildJournalCandidates(
   target: Pick<LinkTarget, "date" | "amount">,
@@ -118,7 +120,7 @@ export function buildJournalCandidates(
       amountGap(a) - amountGap(b) ||
       a.journal.journalNo - b.journal.journalNo,
   );
-  return candidates.slice(0, CANDIDATE_LIMIT);
+  return candidates;
 }
 
 export type LinkReason = "amount" | "partner" | "account";

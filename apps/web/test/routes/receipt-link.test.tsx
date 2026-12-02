@@ -526,6 +526,36 @@ describe("結びつけ先の候補の行と提案", () => {
     });
   });
 
+  it("同額の仕訳が 21 件あり 21 件目だけ取引先・科目が一致するとき、おすすめとして先頭に出す（20 件に絞る前に評価する）", async () => {
+    const [first] = WINDOW_JOURNALS;
+    // 21 件目（仕訳番号が最大）だけ、取引先が一致する。ほかの 20 件は同額・同日で取引先なし
+    const plain = Array.from({ length: 20 }, (_, i) =>
+      windowJournal(100 + i, "2026-10-20", `同額${i}`, [
+        jline(8000 + i * 2, "debit", supplies.id, 1100),
+        jline(8001 + i * 2, "credit", bank.id, 1100),
+      ]),
+    );
+    const matching = { ...first, ...ref(200, "2026-10-20"), memo: "取引先が一致" };
+    linkApi(withReading, {
+      extra: supportApi({ journals: [...plain, matching], nextCursor: null }),
+    });
+    renderReceipt();
+    const { u, dialog } = await openDialog();
+    await waitFor(() => {
+      const items = within(dialog).getAllByRole("listitem");
+      expect(items[0]).toHaveTextContent("取引先が一致");
+      expect(items[0]).toHaveTextContent("おすすめ");
+    });
+    expect(within(dialog).getAllByRole("listitem")).toHaveLength(5);
+    // 開いた全体は 20 件に絞る
+    for (let i = 0; i < 3; i++)
+      await u.click(within(dialog).getByRole("button", { name: /ほかの候補を表示/ }));
+    expect(within(dialog).getAllByRole("listitem")).toHaveLength(20);
+    expect(
+      within(dialog).queryByRole("button", { name: /ほかの候補を表示/ }),
+    ).not.toBeInTheDocument();
+  });
+
   it("証憑がすでに結びついた仕訳は候補に出さない。全部そうなら検索で探せると示す", async () => {
     const [first, second] = WINDOW_JOURNALS;
     linkApi(

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   buildJournalCandidates,
+  CANDIDATE_LIMIT,
   describeJournal,
   type JournalDescription,
   rankCandidates,
@@ -146,14 +147,27 @@ describe("buildJournalCandidates", () => {
     });
   });
 
-  it("金額が未入力なら一致なしで、日数差 → 仕訳番号。上限は 20 件", () => {
+  it("金額が未入力なら一致なしで、日数差 → 仕訳番号。件数は切り詰めない（取引先・科目の評価は呼び出し側）", () => {
     const journals = Array.from({ length: 25 }, (_, i) =>
       journal(i + 1, i < 3 ? "2026-11-06" : "2026-11-07", 1100),
     );
     const built = buildJournalCandidates({ ...target, amount: null }, journals);
-    expect(built).toHaveLength(20);
+    expect(built).toHaveLength(25);
     expect(built.some((c) => c.amountMatches)).toBe(false);
     expect(built.slice(0, 4).map((c) => c.journal.journalNo)).toEqual([1, 2, 3, 4]);
+  });
+
+  it("同額の仕訳が 21 件あり、21 件目だけ取引先が一致するとき、評価してから 20 件に絞ると最上位に残る", () => {
+    const journals = Array.from({ length: 21 }, (_, i) => journal(i + 1, "2026-11-06", 1100));
+    const built = buildJournalCandidates(target, journals);
+    expect(built).toHaveLength(21);
+    const ranked = rankCandidates(built, { partnerName: "合成の店", accountCode: null }, (c) => ({
+      partnerNames: c.journal.journalNo === 21 ? ["合成の店"] : [],
+      accountCodes: [],
+    })).slice(0, CANDIDATE_LIMIT);
+    expect(ranked).toHaveLength(CANDIDATE_LIMIT);
+    expect(ranked[0]?.item.journal.journalNo).toBe(21);
+    expect(ranked[0]?.recommended).toBe(true);
   });
 });
 
