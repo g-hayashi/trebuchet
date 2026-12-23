@@ -19,7 +19,7 @@
     "@trebuchet/db": "workspace:*",
     "@trebuchet/domain": "workspace:*",
     "@trebuchet/schema": "workspace:*",
-    "hono": "^4.13.23"
+    "hono": "^4.13.26"
   },
   "devDependencies": {
     "@types/node": "^26.6.5",
