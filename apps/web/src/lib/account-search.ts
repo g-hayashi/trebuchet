@@ -1,11 +1,30 @@
 import { ACCOUNT_READINGS } from "@trebuchet/schema";
 import { normalizeForSearch as normalize } from "./format";
+import { canonicalRomaji, toRomaji } from "./romaji";
 
 type SearchableAccount = { code: string; name: string; isSystem: boolean };
 
-/** 名前・コードと、初期科目だけ読みの部分一致で探す（011 R5、D3）。 */
+/** 初期科目の読みのローマ字（綴りはそろえた形） */
+const READING_ROMAJI: Readonly<Record<string, string>> = Object.fromEntries(
+  Object.entries(ACCOUNT_READINGS).map(([code, reading]) => [
+    code,
+    canonicalRomaji(toRomaji(reading)),
+  ]),
+);
+
+/** 英字だけの検索（ローマ字として読みと比べる） */
+const ROMAJI_QUERY = /^[a-z'\s-]+$/;
+
+/** 名前・コードと、初期科目だけ読み（ひらがな・ローマ字）の部分一致で探す（011 R5、D3）。 */
 export function matchesAccount(account: SearchableAccount, query: string): boolean {
   const needle = normalize(query);
+  if (
+    account.isSystem &&
+    ROMAJI_QUERY.test(needle) &&
+    (READING_ROMAJI[account.code] ?? "").includes(canonicalRomaji(needle))
+  ) {
+    return true;
+  }
   return [
     account.name,
     account.code,

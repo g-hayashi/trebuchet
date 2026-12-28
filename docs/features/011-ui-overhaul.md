@@ -9,7 +9,7 @@
 | 骨組み（ヘッダー、事業体のメニュー、スマホのメニュー、PC の推奨の表示） | `apps/web/src/components/layout/`（`AppHeader.tsx`、`EntityNav.tsx`、`MobileNav.tsx`、`PcRecommended.tsx`）、`apps/web/src/lib/use-media-query.ts` |
 | 共通の部品 | `apps/web/src/components/ui/`（`sheet.tsx`、`steps.tsx`、`toast.tsx`、`combobox.tsx`、`dialog.tsx`、`button.tsx`、`table.tsx` など） |
 | ホーム（今日やること、今期の数字） | `apps/web/src/features/home/`（`HomePage.tsx`、`api.ts`）、server の `GET /home`（`apps/server/src/routes/home.ts`）、`packages/domain/src/usecases/home.ts` |
-| 仕訳の入力 | `apps/web/src/features/journals/`（`QuickEntryForm.tsx`、`JournalSuggestions.tsx`）、下書き `packages/domain/src/usecases/journal-drafts.ts`・`packages/db/src/journal-draft-repository.ts`、税区分の既定 `packages/schema/src/tax-defaults.ts`、科目の読み `account-readings.ts` |
+| 仕訳の入力 | `apps/web/src/features/journals/`（`QuickEntryForm.tsx`、`JournalSuggestions.tsx`）、下書き `packages/domain/src/usecases/journal-drafts.ts`・`packages/db/src/journal-draft-repository.ts`、税区分の既定 `packages/schema/src/tax-defaults.ts`、科目の読み `account-readings.ts`（検索は `apps/web/src/lib/account-search.ts`。読みのローマ字の照合は `apps/web/src/lib/romaji.ts`） |
 | 取引先の一括の保存 | `POST /partners/profile`・`PUT /partners/:partnerId/profile`（`apps/server/src/routes/invoicing.ts`）、`savePartnerProfile`（`packages/domain/src/usecases/invoicing.ts`） |
 | 最初からある科目の保護（INV-70） | `ACCOUNT_SYSTEM_PROTECTED`（`packages/schema/src/errors.ts`、`packages/domain/src/usecases/masters.ts`、`apps/web/src/lib/api-errors.ts`） |
 | 印刷 | `apps/web/src/print.css`（請求書）、`features/blue-return/print.css`（決算書）、`features/invoicing/InvoiceDetail.tsx`・`InvoicePrint.tsx` |
