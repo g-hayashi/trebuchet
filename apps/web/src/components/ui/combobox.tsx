@@ -221,6 +221,8 @@ export function Combobox<T>({
         value={text}
         onCompositionStart={() => {
           composing.current = true;
+          // 次の変換が始まったら、前の確定の入力はもう来ない（確定で次の欄へ移っても、blur では消さない）
+          afterCompose.current = null;
         }}
         onCompositionEnd={() => {
           composing.current = false;
@@ -250,7 +252,6 @@ export function Combobox<T>({
         onKeyDown={handleKeyDown}
         onBlur={(event) => {
           onBlur?.(event);
-          afterCompose.current = null;
           setOpen(false);
           setTyping(false);
           const current = latestValue.current;

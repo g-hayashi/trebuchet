@@ -176,6 +176,48 @@ describe("Combobox の日本語入力（変換中）", () => {
     expect(screen.getAllByRole("option").map((o) => o.textContent)).toEqual(["1010 現金"]);
   });
 
+  it.each([
+    ["Chrome の順（確定の入力 → 確定の通知）", "input-first"],
+    ["Safari の順（確定の通知 → 確定の入力）", "end-first"],
+  ] as const)("確定で次の欄へ移る入力欄でも、変換中に選んだ候補の表示のまま（%s）", (_, order) => {
+    const onCommit = vi.fn();
+    render(<Host onCommit={onCommit} />);
+    const input = screen.getByRole("combobox", { name: "借方" });
+    input.focus();
+    fireEvent.click(input);
+    fireEvent.compositionStart(input);
+    fireEvent.change(input, { target: { value: "旅費" } });
+    fireEvent.click(screen.getByRole("option", { name: "5210 旅費交通費" }));
+    const next = screen.getByLabelText("貸方");
+    expect(next).toHaveFocus();
+    // フォーカスが移ったあとに、確定した「旅費」が元の入力欄に届く
+    const leftover = () => fireEvent.change(input, { target: { value: "5210 旅費交通費旅費" } });
+    if (order === "input-first") {
+      leftover();
+      fireEvent.compositionEnd(input);
+    } else {
+      fireEvent.compositionEnd(input);
+      leftover();
+    }
+    expect(onCommit).toHaveBeenCalledWith(accounts[2]);
+    expect(input).toHaveValue("5210 旅費交通費");
+    expect(next).toHaveFocus();
+    expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
+    expect(screen.queryByText("該当する科目がありません")).not.toBeInTheDocument();
+  });
+
+  it("候補を選んだあとに確定の入力が届かなくても、次の変換の入力は捨てない", () => {
+    render(<StayHost />);
+    const input = startComposing();
+    fireEvent.click(screen.getByRole("option", { name: "5210 旅費交通費" }));
+    // 確定の入力が来ないまま、利用者が入力し直す
+    fireEvent.compositionStart(input);
+    fireEvent.change(input, { target: { value: "現" } });
+    fireEvent.compositionEnd(input);
+    expect(input).toHaveValue("現");
+    expect(screen.getAllByRole("option").map((o) => o.textContent)).toEqual(["1010 現金"]);
+  });
+
   it("変換を確定する Enter では候補を確定しない。確定のあとの Enter で確定する", () => {
     const onCommit = vi.fn();
     render(<StayHost onCommit={onCommit} />);
