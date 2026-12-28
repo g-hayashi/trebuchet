@@ -109,6 +109,11 @@ export class InMemoryLedgerRepository implements LedgerRepository {
       .map((j) => structuredClone(j));
   }
 
+  /** 明細の結びつきは持たない */
+  linkedLineIds(_id: string): string[] {
+    return [];
+  }
+
   correctionChains(rootIds: readonly string[]): JournalChainRef[] {
     const found = new Map<string, JournalChainRef>();
     const stack = [...rootIds];

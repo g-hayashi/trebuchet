@@ -8,6 +8,8 @@ import {
   type JournalLine,
   ok,
   type Result,
+  type ValidLine,
+  validation,
 } from "../types.ts";
 import { checkCorrectsTarget, loadContext } from "./create-journal.ts";
 import {
@@ -31,6 +33,42 @@ function allowUsedAccounts(ctx: JournalContext, journal: Journal): JournalContex
       subAccountIds.has(s.id) ? { ...s, isActive: true } : s,
     ),
   };
+}
+
+/** 訂正前の行に近い順（同じ貸借・科目・補助科目・金額 → 金額だけ違う → 貸借だけ同じ → どれでも） */
+const LINE_MATCHES: ((a: JournalLine, b: ValidLine) => boolean)[] = [
+  (a, b) =>
+    a.side === b.side &&
+    a.accountId === b.accountId &&
+    a.subAccountId === b.subAccountId &&
+    a.amount === b.amount,
+  (a, b) => a.side === b.side && a.accountId === b.accountId && a.subAccountId === b.subAccountId,
+  (a, b) => a.side === b.side,
+  () => true,
+];
+
+/**
+ * 訂正後の行に ID を振る。明細の結びつきが指す行（`linkedIds`）の ID は、訂正後のいちばん近い行に引き継ぐ
+ * （結びつきは行を参照し、訂正しても明細は registered のまま: 006 INV-44）。ほかの行は新しい ID。
+ * 引き継ぐ先の行が足りなければ undefined
+ */
+function assignLineIds(
+  beforeLines: readonly JournalLine[],
+  linkedIds: readonly string[],
+  afterLines: readonly ValidLine[],
+  nextId: () => string,
+): JournalLine[] | undefined {
+  const ids: (string | undefined)[] = afterLines.map(() => undefined);
+  const linked = beforeLines.filter((l) => linkedIds.includes(l.id));
+  for (const matches of LINE_MATCHES) {
+    for (const old of linked) {
+      if (ids.includes(old.id)) continue;
+      const i = afterLines.findIndex((l, j) => ids[j] === undefined && matches(old, l));
+      if (i >= 0) ids[i] = old.id;
+    }
+  }
+  if (linked.some((l) => !ids.includes(l.id))) return undefined;
+  return afterLines.map((l, i) => ({ ...l, id: ids[i] ?? nextId() }));
 }
 
 /**
@@ -63,7 +101,12 @@ export function correctJournal(
     }
 
     const now = deps.clock.now();
-    const lines: JournalLine[] = valid.lines.map((l) => ({ ...l, id: deps.ids.next() }));
+    const lines = assignLineIds(before.lines, tx.linkedLineIds(journalId), valid.lines, () =>
+      deps.ids.next(),
+    );
+    if (lines === undefined) {
+      return validation("明細と結びついた行は削除できません", { field: "lines" });
+    }
     let after: Journal;
     try {
       after = tx.replaceJournal(journalId, { ...valid, lines }, version, now);

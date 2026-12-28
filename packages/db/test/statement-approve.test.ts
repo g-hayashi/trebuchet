@@ -5,6 +5,7 @@ import {
   approveCandidate,
   buildCandidates,
   commitStatementRows,
+  correctJournal,
   createJournal,
   excludeStatement,
   type JournalDraft,
@@ -280,6 +281,99 @@ describe("approveCandidate の永続化（実 DB）", () => {
     unwrap(unlinkStatement(deps(), statementIdOf(store, "家賃"), { reason: "誤り" }));
     unwrap(approveCandidate(deps(), statementIdOf(store, "家賃の二重"), { match: ref }));
     expect(store.listStatementLinks().filter((l) => l.revokedAt === null)).toHaveLength(1);
+  });
+});
+
+describe("明細と結びついた仕訳の訂正（INV-44）", () => {
+  const correct = (journalId: string, draft: JournalDraft) => {
+    const j = ledger.getJournal(journalId);
+    return correctJournal({ ledger, masters, ids, clock }, journalId, {
+      ...draft,
+      reason: "科目の誤り",
+      version: j?.version ?? 1,
+    });
+  };
+  /** 結びつきが指す行（仕訳の今の行から引く） */
+  const linkedLine = (statementId: string) => {
+    const link = store.listStatementLinks().find((l) => l.statementId === statementId);
+    return ledger
+      .getJournal(link?.journalId ?? "")
+      ?.lines.find((l) => l.id === link?.journalLineId);
+  };
+  const supplies = () => accountIdOf(masters, "消耗品費");
+
+  it("承認で作った仕訳の科目を訂正でき、結びつきは明細の口座の行を指したまま registered", () => {
+    mapAccount("サンプル銀行");
+    importRows([row({ content: "家賃", amount: -80_000 })]);
+    const id = statementIdOf(store, "家賃");
+    const journal = unwrap(approveCandidate(deps(), id, { draft: rentDraft() })).journal;
+    const fixed = unwrap(
+      correct(journal?.id ?? "", {
+        date: "2026-10-12",
+        memo: "家賃",
+        lines: [
+          { side: "debit", accountId: supplies(), amount: 80_000 },
+          { side: "credit", accountId: bank(), amount: 80_000 },
+        ],
+      }),
+    );
+    expect(fixed.lines.map((l) => l.accountId)).toEqual([supplies(), bank()]);
+    expect(linkedLine(id)?.accountId).toBe(bank());
+    expect(statusOf(id)).toBe("registered");
+  });
+
+  it("照合で結んだ仕訳の行の順を入れ替えても、結びつきは同じ口座の行に付いていく", () => {
+    mapAccount("サンプル銀行");
+    const j = addJournal(rentDraft("2026-10-12"));
+    importRows([row({ content: "家賃", amount: -80_000, date: "2026-10-12" })]);
+    const id = statementIdOf(store, "家賃");
+    const credit = j.lines.find((l) => l.side === "credit");
+    unwrap(approveCandidate(deps(), id, { match: { journalId: j.id, lineId: credit?.id ?? "" } }));
+    unwrap(
+      correct(j.id, {
+        date: "2026-10-12",
+        memo: "家賃",
+        lines: [
+          { side: "credit", accountId: bank(), amount: 80_000 },
+          { side: "debit", accountId: supplies(), amount: 50_000 },
+          { side: "debit", accountId: rent(), amount: 30_000 },
+        ],
+      }),
+    );
+    expect(linkedLine(id)).toMatchObject({ side: "credit", accountId: bank(), lineNo: 1 });
+    expect(statusOf(id)).toBe("registered");
+  });
+
+  it("振替の対（2 行とも結びつく仕訳）も訂正でき、2 件の結びつきが別々の行に残る", () => {
+    mapAccount("サンプル銀行");
+    mapAccount("テストカードA", { kind: "card", usage: "mixed", accountId: payable() });
+    importRows([
+      row({ content: "カード引落", amount: -30_000, transferFlag: true }),
+      row({
+        accountName: "テストカードA",
+        content: "お支払い",
+        amount: 30_000,
+        transferFlag: true,
+        date: "2026-10-12",
+      }),
+    ]);
+    unwrap(buildCandidates(deps()));
+    const journal = unwrap(approveCandidate(deps(), statementIdOf(store, "カード引落"))).journal;
+    const before = ledger.getJournal(journal?.id ?? "");
+    unwrap(
+      correct(journal?.id ?? "", {
+        date: before?.date ?? "",
+        memo: "カードの引落（訂正）",
+        lines: (before?.lines ?? []).map(({ side, accountId, subAccountId, amount }) => ({
+          side,
+          accountId,
+          ...(subAccountId === null ? {} : { subAccountId }),
+          amount,
+        })),
+      }),
+    );
+    expect(linkedLine(statementIdOf(store, "カード引落"))?.accountId).toBe(bank());
+    expect(linkedLine(statementIdOf(store, "お支払い"))?.accountId).toBe(payable());
   });
 });
 

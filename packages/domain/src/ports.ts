@@ -170,6 +170,8 @@ export interface LedgerRepository extends JournalRepository {
   journalHistory(id: string): AuditEntry[];
   /** id を訂正元とする訂正仕訳（仕訳番号の順） */
   correctingJournalsOf(id: string): Journal[];
+  /** 仕訳の行のうち、明細の結びつき（失効したものを含む）が参照する行の ID。訂正で ID を引き継ぐ（006 INV-44） */
+  linkedLineIds(id: string): string[];
   /**
    * `rootIds` の仕訳と、訂正（`correctsJournalId`）をたどった先のすべての仕訳（訂正の訂正も含む）の
    * ID・状態・訂正元だけ（行は読まない）。順は不定で、同じ仕訳は 1 回だけ。ない ID は無視する（006 R15 の状態の導出）
