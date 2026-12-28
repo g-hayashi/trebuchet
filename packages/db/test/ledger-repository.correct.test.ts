@@ -1,26 +1,33 @@
 import { randomUUIDv7 } from "node:crypto";
 import {
   type AuditEntry,
+  approveCandidate,
+  commitStatementRows,
   correctJournal,
   createJournal,
   type JournalDraft,
   type JournalReplacement,
   type LedgerRepository,
   type NewJournal,
+  ok,
   RepositoryConflictError,
+  saveStatementAccount,
   validateJournal,
   voidJournal,
 } from "@trebuchet/domain";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { DrizzleLedgerRepository } from "../src/ledger-repository.ts";
 import { DrizzleMasterRepository } from "../src/master-repository.ts";
+import { createStatementUnitOfWork, DrizzleStatementStore } from "../src/statement-repository.ts";
 import { openTenant, type TenantDb } from "../src/tenant-store.ts";
 import {
   accountIdOf,
   createTestEntity,
+  statementIdOf,
   type TempDataDir,
   testClock,
   testIds,
+  unwrap,
   useTempDataDir,
 } from "../src/testing.ts";
 
@@ -249,4 +256,86 @@ describe("DrizzleLedgerRepository の訂正・取消（US3）", () => {
     expect(ledger.correctingJournalsOf(journal.id)).toEqual(fixes);
     expect(ledger.correctingJournalsOf(fixes[0]?.id ?? "")).toEqual([]);
   });
+});
+
+describe("replaceJournal と明細の結びつき（006 INV-44。外部キーの検査は COMMIT まで遅らせる）", () => {
+  /** 貸方の銀行の行に明細を結びつけた仕訳 */
+  function linkedJournal() {
+    const deps = { uow: createStatementUnitOfWork(db), ids, clock };
+    const draft: JournalDraft = {
+      date: "2026-10-12",
+      memo: "家賃",
+      lines: [
+        { side: "debit", accountId: accountId("地代家賃"), amount: 80_000 },
+        { side: "credit", accountId: accountId("普通預金"), amount: 80_000 },
+      ],
+    };
+    const journal = unwrap(
+      createJournal({ ledger, masters, ids, clock }, draft, { source: "recurring" }),
+    ).journal;
+    unwrap(
+      saveStatementAccount(deps, "サンプル銀行", {
+        usage: "business",
+        kind: "bank",
+        accountId: accountId("普通預金"),
+      } as never),
+    );
+    const sha256 = "1".padStart(64, "0");
+    unwrap(
+      commitStatementRows(deps, {
+        origin: "paste",
+        rows: [
+          {
+            accountName: "サンプル銀行",
+            date: "2026-10-12",
+            content: "家賃",
+            amount: -80_000,
+            transferFlag: false,
+          },
+        ],
+        unreadable: [],
+        sha256,
+        expected: { inputSha256: sha256, countNew: 1 },
+      }),
+    );
+    const statementId = statementIdOf(new DrizzleStatementStore(db), "家賃");
+    const credit = journal.lines.find((l) => l.side === "credit");
+    unwrap(
+      approveCandidate(deps, statementId, {
+        match: { journalId: journal.id, lineId: credit?.id ?? "" },
+      }),
+    );
+    return { journal: ledger.getJournal(journal.id), draft };
+  }
+  const links = () =>
+    db.$client.prepare("SELECT * FROM statement_links ORDER BY rowid").all() as unknown[];
+
+  it.each([
+    ["直接", (call: () => unknown) => call()],
+    [
+      "ledger.transaction の中",
+      (call: () => unknown) =>
+        ledger.transaction(() => {
+          call();
+          return ok(undefined);
+        }),
+    ],
+  ])(
+    "結びつきが指す行の ID を落とすと FOREIGN KEY の例外で、仕訳・行・version・結びつきが変わらない（%s）",
+    (_, run) => {
+      const { journal, draft } = linkedJournal();
+      const before = { journal, lines: count("journal_lines"), links: links() };
+      expect(before.links).toHaveLength(1);
+      // 行の ID をすべて新しくした置き換え（結びつきの行を引き継がない）
+      expect(() =>
+        run(() => ledger.replaceJournal(journal?.id ?? "", replacement(draft), 1, LATER)),
+      ).toThrow(/FOREIGN KEY/);
+      expect(db.$client.inTransaction).toBe(false);
+      expect({
+        journal: ledger.getJournal(journal?.id ?? ""),
+        lines: count("journal_lines"),
+        links: links(),
+      }).toEqual(before);
+    },
+  );
 });

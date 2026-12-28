@@ -42,17 +42,49 @@ const sameAccount: LineMatch = (a, b) =>
   sameSide(a, b) && a.accountId === b.accountId && a.subAccountId === b.subAccountId;
 /** 明細の金額・口座に対応する部分。有効な結びつきの行はここを変えられない */
 const sameKey: LineMatch = (a, b) => sameAccount(a, b) && a.amount === b.amount;
+const sameTags = (a: readonly string[], b: readonly string[]) => {
+  const set = new Set(a);
+  return set.size === new Set(b).size && b.every((t) => set.has(t));
+};
 const sameAll: LineMatch = (a, b) =>
-  sameKey(a, b) && a.partnerId === b.partnerId && a.description === b.description;
+  sameKey(a, b) &&
+  a.partnerId === b.partnerId &&
+  a.description === b.description &&
+  a.taxCategory === b.taxCategory &&
+  sameTags(a.tagIds, b.tagIds);
 
-/** 有効な結びつきの行の引き継ぎ先（同じ貸借・科目・補助科目・金額だけ。その中で取引先・摘要も同じ行を優先） */
+/** 有効な結びつきの行の引き継ぎ先（同じ貸借・科目・補助科目・金額だけ。その中で取引先・摘要・税区分・タグも同じ行を優先） */
 const ACTIVE_MATCHES: LineMatch[] = [sameAll, sameKey];
 /** 失効済みの結びつきの行の引き継ぎ先（近い順。最後はどの行でも） */
 const REVOKED_MATCHES: LineMatch[] = [sameAll, sameKey, sameAccount, sameSide, () => true];
 
 const ACTIVE_LINE_CHANGED =
   "明細と結びついた行の貸借・勘定科目・補助科目・金額は訂正で変えられません。結びつきを外すか、仕訳を取り消して明細から登録し直してください";
-const LINKED_LINE_REMOVED = "明細と結びついたことのある行は削除できません";
+const LINKED_BALANCE_CHANGED =
+  "明細と結びついた口座（勘定科目・補助科目）の合計額は訂正で変えられません。結びつきを外すか、仕訳を取り消して明細から登録し直してください";
+const LINKED_LINE_REMOVED =
+  "明細と結びついたことのある行（結びつきを外した行を含む）の数より、行を少なくできません。行数を保って直すか、仕訳を取り消して登録し直してください";
+
+type AccountKey = Pick<ValidLine, "side" | "accountId" | "subAccountId" | "amount">;
+const accountKeyOf = (l: AccountKey) => `${l.accountId}\u0000${l.subAccountId ?? ""}`;
+/** 口座（科目・補助科目）の差引（借方 − 貸方）の合計 */
+const balanceOf = (lines: readonly AccountKey[], account: string) =>
+  lines
+    .filter((l) => accountKeyOf(l) === account)
+    .reduce((sum, l) => sum + (l.side === "debit" ? l.amount : -l.amount), 0);
+
+/**
+ * 有効な結びつきの行の口座ごとに、差引の合計が訂正の前後で同じか（明細の金額は口座の動きに対応する。
+ * 結びついた行を変えなくても、同じ口座のほかの行で合計が変わると明細と食い違う: 006 INV-44）
+ */
+function keepsLinkedBalances(
+  activeLines: readonly JournalLine[],
+  beforeLines: readonly JournalLine[],
+  afterLines: readonly ValidLine[],
+): boolean {
+  const accounts = new Set(activeLines.map(accountKeyOf));
+  return [...accounts].every((a) => balanceOf(beforeLines, a) === balanceOf(afterLines, a));
+}
 
 /** `olds` の ID を、`matches` の順に、まだ ID のない訂正後の行（`ids` の空き）へ割り当てる。`ids` を書き換える */
 function assignTo(
@@ -74,8 +106,8 @@ function assignTo(
 /**
  * 訂正後の行に ID を振る。明細の結びつきが参照する行の ID は訂正後の行に引き継ぐ
  * （結びつきは行を参照し、訂正しても明細は registered のまま: 006 INV-44）。ほかの行は新しい ID。
- * 有効な結びつきを全部割り当ててから失効済みを割り当てる。引き継ぐ先がなければ VALIDATION
- * （関係は同値なので、割り当ては先着でも、引き継げるかどうかは行の数だけで決まる）
+ * 有効な結びつきを全部割り当て、その口座の合計が変わらないことを確かめてから、失効済みを割り当てる。
+ * だめなら VALIDATION（関係は同値なので、割り当ては先着でも、引き継げるかどうかは行の数だけで決まる）
  */
 function assignLineIds(
   beforeLines: readonly JournalLine[],
@@ -90,6 +122,9 @@ function assignLineIds(
   const ids: (string | undefined)[] = afterLines.map(() => undefined);
   if (!assignTo(ids, active, afterLines, ACTIVE_MATCHES)) {
     return validation(ACTIVE_LINE_CHANGED, { field: "lines" });
+  }
+  if (!keepsLinkedBalances(active, beforeLines, afterLines)) {
+    return validation(LINKED_BALANCE_CHANGED, { field: "lines" });
   }
   if (!assignTo(ids, revoked, afterLines, REVOKED_MATCHES)) {
     return validation(LINKED_LINE_REMOVED, { field: "lines" });
