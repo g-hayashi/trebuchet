@@ -75,7 +75,7 @@
       "sources": {
         "apps/web/src/features/entities": "5ac6d0eeb5cab653133bfb4f0a5a6e61c4dadf53e4312e7f4f96ffd7c961af13",
         "packages/domain/src/usecases/create-entity.ts": "867b1dd2888daa2eca7798aa7eb9b7c74ffffbb1fc8a0c763d1657cc2d16cadd",
-        "packages/domain/src/usecases/demo-entity.ts": "0e6c0ab19bb0abdeb8c97dccc9e5efb527e2f8e23b416fd52ea084cf62293ac7",
+        "packages/domain/src/usecases/demo-entity.ts": "a7e0b590540bcbf5dd09238edb36437f53e659ae5797437bf46f2801f9569afb",
         "apps/web/src/components/layout/DemoBanner.tsx": "9045fce5cece43ef4b98a66f7032c519d3107fbf6e2d8be5abbf2be1d0d0a41d",
         "apps/web/src/components/layout": "78843d7a9ab4e2f2483358df88b29dcbeca4b117598f7621763f7c2fb56ea405",
         "apps/web/src/components/ui": "2fa8d655675e650e56b0dd868bde390504dde7cb468f4580dbcbfea734e2ca3d",
@@ -119,7 +119,7 @@
         "article": "abd54de0bb5814c26199353250312b8584f721c0be4814b0cdacd9b6fdc9b23e"
       },
       "images": {
-        "apps/web/public/manual/home.png": "e0692fb5052a4d3b36de26681645bb6088cf8900b326db19c30fdcc46ee7e3ca"
+        "apps/web/public/manual/home.png": "2a79eb8b559caef5490bbabedc98b1bb94acc51e5726c75fb40ee0d2dbacd72e"
       }
     },
     "journals": {
@@ -138,7 +138,7 @@
       "images": {
         "apps/web/public/manual/journals.png": "5c2d8baead0fc5949230b46a91305ebadba21b7540b4aadb08362740893c7fad",
         "apps/web/public/manual/journals-detailed.png": "22d79ed2fae73b15c5a5267ee62034380e9e4fede6458f7779a401f1deb4f96a",
-        "apps/web/public/manual/journal-detail.png": "a5b7f941b3c3cd4623efd3c78a6f4af667e991ce1945a4504008e14197c962dc"
+        "apps/web/public/manual/journal-detail.png": "e5cb468492b93c40363e25b95d7edef55b8a41b98c854a01f30197cc7ada2af2"
       }
     },
     "journal-detail": {
@@ -146,7 +146,7 @@
         "apps/web/src/features/journals/JournalDetailContent.tsx": "a500948fa34518003de007cf2404e5418b25c2b7b5fdd218716579df303ca69d",
         "apps/web/src/routes/e/$entityId/journals": "e0e47bbf27ea2ed196fed2bbc4f323def809bb0fcba70237ada32c24d67863e1",
         "packages/domain/src/usecases/journal-edit.ts": "c5cc755af4ebf146be0d5685d80cc58f2008ae9678269f889d277d731ce3e919",
-        "packages/domain/src/usecases/correct-journal.ts": "5225f9fe282a1f0d8688ee835dc9d2e472ac369d589ef3388406e0ba0f0e8fee",
+        "packages/domain/src/usecases/correct-journal.ts": "23723e27f79227a200bbc1fa855069f7f8b0889fd579e7df518043f6c4a044a0",
         "packages/domain/src/usecases/void-journal.ts": "228ac5841932f5d31a4ed592e1612c2bf0bdfa5f519fdae9f3d4411a63398537",
         "apps/web/src/components/layout": "78843d7a9ab4e2f2483358df88b29dcbeca4b117598f7621763f7c2fb56ea405",
         "apps/web/src/components/ui": "2fa8d655675e650e56b0dd868bde390504dde7cb468f4580dbcbfea734e2ca3d",
@@ -155,10 +155,10 @@
         "packages/schema/src": "4242d8f5b67f61963cce1a6c5c61988794cfe0c9548149d272996a4bedd1a368",
         "apps/web/src/routes/e/$entityId/journals/$journalId.tsx": "67f81c0e7ec9b178a2ab1be07d230265963fc792cdc77a2f6fbc7b796db6035f",
         "apps/web/src/routes/e/$entityId/journals/index.tsx": "1333bf5a7e122084f67d8d147ec371fab53d813f0b198e2b4ce3de106600b1d7",
-        "article": "c2264aebb8c26538e147c44441180d1663bee48746e2adcf9b99676bf6159c47"
+        "article": "842311bf4a875bf01a760803f7787104e7ff18cb4d726111d50d458916aa3564"
       },
       "images": {
-        "apps/web/public/manual/journal-detail.png": "a5b7f941b3c3cd4623efd3c78a6f4af667e991ce1945a4504008e14197c962dc"
+        "apps/web/public/manual/journal-detail.png": "e5cb468492b93c40363e25b95d7edef55b8a41b98c854a01f30197cc7ada2af2"
       }
     },
     "recurring": {
@@ -230,7 +230,7 @@
         "article": "a137b85d29cfa897998078726e81e7b6a74a9768393f548f60d5cb4ed4150e34"
       },
       "images": {
-        "apps/web/public/manual/statement-settings.png": "251295a5bdddc45e85ea137504bb3847f7f025bf953f4d35628bb675eed1c436"
+        "apps/web/public/manual/statement-settings.png": "5abb535617c51f00414cbaa9091417f94e8d82dedd6fc2e93dea84e0327980ed"
       }
     },
     "receipts": {
@@ -519,7 +519,7 @@
         "article": "f6a05b30be6eba03d68408bf199aeb1b48cdb35e60f973a41b482985e2b9fb67"
       },
       "images": {
-        "apps/web/public/manual/security.png": "6e885f4205e059483de219e23287858fc64af748126def4091dd5988bfff31dd"
+        "apps/web/public/manual/security.png": "6c44b2fc0384de887cff5df0f61291944f7056830f73893d823cc846f0d96cac"
       }
     },
     "backup": {
@@ -536,7 +536,7 @@
         "article": "4d30097222cb0c5cbd200ea22b9cb6175a274c65c3d91b06a58dbca0f076ff70"
       },
       "images": {
-        "apps/web/public/manual/backup.png": "abef6fddc6663155f9f52b3edc690945327d08dcf117fb888e762a4a42667a69"
+        "apps/web/public/manual/backup.png": "5e300b0d9c60e3ffdb08b3162da354284b3e3f29acc30d137a8e26638264b909"
       }
     },
     "ai": {
