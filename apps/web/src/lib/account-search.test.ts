@@ -49,6 +49,75 @@ describe("account-search（011 R5、D3）", () => {
     );
   });
 
+  describe("最初からある科目は、読みのローマ字（英字のまま）でも探せる", () => {
+    const system = (code: string, name: string) => ({ code, name, isSystem: true });
+    const hits = (account: ReturnType<typeof system>, ...queries: string[]) =>
+      queries.map((q) => matchesAccount(account, q));
+
+    it("ローマ字の部分一致。打ちかけ・大文字・全角でもよい", () => {
+      expect(hits(system("5260", "会議費"), "kaigi", "kaig", "KAIGI", "ｋａｉｇｉ")).toEqual([
+        true,
+        true,
+        true,
+        true,
+      ]);
+      expect(codes("genkin")).toEqual(["1010"]);
+      expect(codes("yokin")).toEqual(["1020"]);
+    });
+
+    it("ヘボン式と訓令式のどちらの綴りでもよい（shi/si・chi/ti・tsu/tu・fu/hu・ji/zi・sha/sya）", () => {
+      expect(hits(system("5120", "通信費"), "tsuushin", "tuusin")).toEqual([true, true]);
+      expect(hits(system("5230", "地代家賃"), "chidai", "tidai", "yachin")).toEqual([
+        true,
+        true,
+        true,
+      ]);
+      expect(hits(system("5190", "福利厚生費"), "fukuri", "hukuri")).toEqual([true, true]);
+      expect(hits(system("3010", "事業主借"), "jigyou", "zigyou", "jigyonushi")).toEqual([
+        true,
+        true,
+        false, // 「ぎょう」の「う」は省けない
+      ]);
+      expect(hits(system("5160", "修繕費"), "shuuzen", "syuuzen")).toEqual([true, true]);
+    });
+
+    it("sh・ch・ts・j の打ちかけでも、し／しゃ・ち／ちゃ・つ・じ／じゃ のどちらにも一致する", () => {
+      expect(hits(system("5250", "支払手数料"), "sh", "shi", "shih")).toEqual([true, true, true]);
+      expect(hits(system("5160", "修繕費"), "sh", "shu")).toEqual([true, true]);
+      expect(hits(system("5230", "地代家賃"), "ch", "yach")).toEqual([true, true]);
+      expect(hits(system("5120", "通信費"), "ts")).toEqual([true]);
+      expect(hits(system("3010", "事業主借"), "j")).toEqual([true]);
+    });
+
+    it("ヘボン式の打ちかけの f・c でも、1 文字目から候補が消えない", () => {
+      expect(hits(system("5190", "福利厚生費"), "f", "fu", "fukuri")).toEqual([true, true, true]);
+      expect(hits(system("5230", "地代家賃"), "c", "ch", "chidai")).toEqual([true, true, true]);
+    });
+
+    it("記号（- '）だけの入力は、ローマ字として読みと比べない", () => {
+      expect(codes("-")).toEqual([]);
+      expect(codes("'")).toEqual([]);
+      expect(codes(" - ")).toEqual([]);
+    });
+
+    it("促音（っ）と、ん の nn・m の綴り", () => {
+      expect(hits(system("5310", "雑費"), "zappi")).toEqual([true]);
+      expect(hits(system("5270", "新聞図書費"), "shinbun", "shinnbunn", "shimbun")).toEqual([
+        true,
+        true,
+        true,
+      ]);
+    });
+
+    it("利用者の科目と、日本語・数字の検索には使わない", () => {
+      expect(matchesAccount({ code: "5260", name: "会議費", isSystem: false }, "kaigi")).toBe(
+        false,
+      );
+      expect(codes("xyz")).toEqual([]);
+      expect(codes("10")).toEqual(["1010", "1020", "1090"]);
+    });
+  });
+
   it("一致しなければ空", () => {
     expect(codes("存在しない")).toEqual([]);
   });
