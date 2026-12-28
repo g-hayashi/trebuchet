@@ -41,6 +41,23 @@ function Harness({
   );
 }
 
+describe("AccountCombobox のローマ字の検索", () => {
+  it("初期の科目は、入力欄に読みのローマ字を打つと候補に出る", async () => {
+    const meeting = account(5260, "会議費", {
+      category: "expense",
+      normalSide: "debit",
+      reportSection: "PL_EXPENSE",
+      isSystem: true,
+    });
+    render(
+      <AccountCombobox aria-label="科目" accounts={[cash, meeting]} value="" onChange={() => {}} />,
+    );
+    const input = screen.getByRole("combobox", { name: "科目" });
+    await userEvent.type(input, "kaigi");
+    expect(screen.getAllByRole("option").map((o) => o.textContent)).toEqual(["5260 会議費"]);
+  });
+});
+
 describe("AccountCombobox", () => {
   it("選んでいる科目を「コード 名前」で示す", () => {
     render(<Harness initial={bank.id} />);
