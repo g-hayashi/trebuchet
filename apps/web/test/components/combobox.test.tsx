@@ -1,4 +1,4 @@
-import { act, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useRef, useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -117,6 +117,78 @@ describe("Combobox", () => {
     await user.click(screen.getByRole("option", { name: "1010 現金" }));
     expect(onCommit).toHaveBeenCalledWith(accounts[0]);
     expect(input).toHaveValue("1010 現金");
+  });
+});
+
+describe("Combobox の日本語入力（変換中）", () => {
+  /** 確定してもフォーカスを動かさない（仕訳の入力欄と同じ） */
+  function StayHost({ onCommit = () => {} }: { onCommit?: (o: Account) => void }) {
+    const [value, setValue] = useState<Account | null>(null);
+    return (
+      <>
+        <label htmlFor="debit">借方</label>
+        <Combobox
+          id="debit"
+          options={accounts}
+          value={value}
+          onChange={setValue}
+          match={match}
+          getKey={(o) => o.id}
+          getLabel={(o) => `${o.code} ${o.name}`}
+          onCommit={onCommit}
+          emptyMessage="該当する科目がありません"
+        />
+      </>
+    );
+  }
+  /** 「旅費」を変換中（未確定）にする */
+  const startComposing = () => {
+    const input = screen.getByRole("combobox", { name: "借方" });
+    fireEvent.click(input);
+    fireEvent.compositionStart(input);
+    fireEvent.change(input, { target: { value: "旅費" } });
+    return input;
+  };
+
+  it("変換中に候補をクリックし、そのあと確定の入力が来ても、選んだ候補の表示のまま（Chrome の順）", () => {
+    const onCommit = vi.fn();
+    render(<StayHost onCommit={onCommit} />);
+    const input = startComposing();
+    fireEvent.click(screen.getByRole("option", { name: "5210 旅費交通費" }));
+    // 確定した「旅費」がカーソルの位置に入る
+    fireEvent.change(input, { target: { value: "5210 旅費交通費旅費" } });
+    fireEvent.compositionEnd(input);
+    expect(onCommit).toHaveBeenCalledWith(accounts[2]);
+    expect(input).toHaveValue("5210 旅費交通費");
+    expect(screen.queryByText("該当する科目がありません")).not.toBeInTheDocument();
+  });
+
+  it("確定の通知が入力より先に来ても（Safari の順）、選んだ候補の表示のまま", () => {
+    render(<StayHost />);
+    const input = startComposing();
+    fireEvent.click(screen.getByRole("option", { name: "5210 旅費交通費" }));
+    fireEvent.compositionEnd(input);
+    fireEvent.change(input, { target: { value: "5210 旅費交通費旅費" } });
+    expect(input).toHaveValue("5210 旅費交通費");
+    expect(screen.queryByText("該当する科目がありません")).not.toBeInTheDocument();
+    // そのあとの普通の入力は今までどおり絞り込む
+    fireEvent.change(input, { target: { value: "現" } });
+    expect(screen.getAllByRole("option").map((o) => o.textContent)).toEqual(["1010 現金"]);
+  });
+
+  it("変換を確定する Enter では候補を確定しない。確定のあとの Enter で確定する", () => {
+    const onCommit = vi.fn();
+    render(<StayHost onCommit={onCommit} />);
+    const input = startComposing();
+    fireEvent.keyDown(input, { key: "Enter", isComposing: true });
+    // Safari は確定の Enter で isComposing が false のことがあり、keyCode 229 で見分ける
+    fireEvent.keyDown(input, { key: "Enter", keyCode: 229 });
+    expect(onCommit).not.toHaveBeenCalled();
+    fireEvent.compositionEnd(input);
+    expect(input).toHaveValue("旅費");
+    fireEvent.keyDown(input, { key: "Enter" });
+    expect(onCommit).toHaveBeenCalledWith(accounts[2]);
+    expect(input).toHaveValue("5210 旅費交通費");
   });
 });
 

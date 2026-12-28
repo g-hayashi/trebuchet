@@ -136,7 +136,13 @@ export function Combobox<T>({
     document.getElementById(`${baseId}-opt-${activeIndex}`)?.scrollIntoView?.({ block: "nearest" });
   }, [open, activeIndex, baseId]);
 
+  // 日本語入力の変換中か。変換中に候補をクリックすると、そのあとに確定した文字が入力として届く
+  // （Chrome は確定の通知の前、Safari は後）。その 1 回の入力は捨てて、選んだ候補の表示を保つ
+  const composing = useRef(false);
+  const afterCompose = useRef<{ inputSeen: boolean } | null>(null);
+
   function commit(option: T) {
+    if (composing.current) afterCompose.current = { inputSeen: false };
     latestValue.current = option;
     onChange(option);
     setText(getLabel(option));
@@ -148,6 +154,9 @@ export function Combobox<T>({
   function handleKeyDown(event: KeyboardEvent<HTMLInputElement>) {
     onKeyDown?.(event);
     if (event.defaultPrevented) return;
+    // 変換中の Enter・矢印は IME のもの（Safari は確定の Enter で isComposing が false のことがあり、keyCode 229 で見分ける）
+    if (event.nativeEvent.isComposing || event.keyCode === 229) return;
+    afterCompose.current = null;
     switch (event.key) {
       case "ArrowDown":
         event.preventDefault();
@@ -210,7 +219,21 @@ export function Combobox<T>({
         autoComplete="off"
         className={className}
         value={text}
+        onCompositionStart={() => {
+          composing.current = true;
+        }}
+        onCompositionEnd={() => {
+          composing.current = false;
+          if (afterCompose.current?.inputSeen) afterCompose.current = null;
+        }}
         onChange={(event) => {
+          const pending = afterCompose.current;
+          if (pending !== null) {
+            // 候補を選んだあとに届いた、変換の確定の入力
+            if (composing.current) pending.inputSeen = true;
+            else afterCompose.current = null;
+            return;
+          }
           setText(event.target.value);
           setTyping(true);
           setOpen(true);
@@ -227,6 +250,7 @@ export function Combobox<T>({
         onKeyDown={handleKeyDown}
         onBlur={(event) => {
           onBlur?.(event);
+          afterCompose.current = null;
           setOpen(false);
           setTyping(false);
           const current = latestValue.current;
