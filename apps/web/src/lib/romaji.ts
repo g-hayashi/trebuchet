@@ -114,7 +114,8 @@ export function canonicalRomaji(romaji: string): string {
       .replace(/['\s-]/g, "")
       // 末尾の打ちかけは子音だけにする（sh → s なら し(si)・しゃ(sya) のどちらにも一致する）
       .replace(/sh$/, "s")
-      .replace(/(ch|ts)$/, "t")
+      .replace(/(ch|ts|c)$/, "t")
+      .replace(/f$/, "h")
       .replace(/j$/, "z")
       .replace(/tch/g, "tt")
       .replace(/shi/g, "si")

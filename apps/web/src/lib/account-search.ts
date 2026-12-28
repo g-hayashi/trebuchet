@@ -18,11 +18,9 @@ const ROMAJI_QUERY = /^[a-z'\s-]+$/;
 /** 名前・コードと、初期科目だけ読み（ひらがな・ローマ字）の部分一致で探す（011 R5、D3）。 */
 export function matchesAccount(account: SearchableAccount, query: string): boolean {
   const needle = normalize(query);
-  if (
-    account.isSystem &&
-    ROMAJI_QUERY.test(needle) &&
-    (READING_ROMAJI[account.code] ?? "").includes(canonicalRomaji(needle))
-  ) {
+  // 記号だけの入力はそろえると空になる（空はどの読みにも含まれる）ので、ローマ字としては比べない
+  const romaji = ROMAJI_QUERY.test(needle) ? canonicalRomaji(needle) : "";
+  if (account.isSystem && romaji !== "" && (READING_ROMAJI[account.code] ?? "").includes(romaji)) {
     return true;
   }
   return [

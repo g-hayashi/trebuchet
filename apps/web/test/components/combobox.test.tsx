@@ -149,6 +149,15 @@ describe("Combobox の日本語入力（変換中）", () => {
     fireEvent.change(input, { target: { value: "旅費" } });
     return input;
   };
+  /**
+   * 変換の確定で入る文字。Chrome は変換中に insertCompositionText、Safari は確定の通知の後に
+   * insertFromComposition で届く（Input Events）
+   */
+  const composedInput = (
+    input: HTMLElement,
+    value: string,
+    inputType: "insertCompositionText" | "insertFromComposition",
+  ) => fireEvent.input(input, { target: { value }, inputType });
 
   it("変換中に候補をクリックし、そのあと確定の入力が来ても、選んだ候補の表示のまま（Chrome の順）", () => {
     const onCommit = vi.fn();
@@ -156,7 +165,7 @@ describe("Combobox の日本語入力（変換中）", () => {
     const input = startComposing();
     fireEvent.click(screen.getByRole("option", { name: "5210 旅費交通費" }));
     // 確定した「旅費」がカーソルの位置に入る
-    fireEvent.change(input, { target: { value: "5210 旅費交通費旅費" } });
+    composedInput(input, "5210 旅費交通費旅費", "insertCompositionText");
     fireEvent.compositionEnd(input);
     expect(onCommit).toHaveBeenCalledWith(accounts[2]);
     expect(input).toHaveValue("5210 旅費交通費");
@@ -168,7 +177,7 @@ describe("Combobox の日本語入力（変換中）", () => {
     const input = startComposing();
     fireEvent.click(screen.getByRole("option", { name: "5210 旅費交通費" }));
     fireEvent.compositionEnd(input);
-    fireEvent.change(input, { target: { value: "5210 旅費交通費旅費" } });
+    composedInput(input, "5210 旅費交通費旅費", "insertFromComposition");
     expect(input).toHaveValue("5210 旅費交通費");
     expect(screen.queryByText("該当する科目がありません")).not.toBeInTheDocument();
     // そのあとの普通の入力は今までどおり絞り込む
@@ -191,13 +200,12 @@ describe("Combobox の日本語入力（変換中）", () => {
     const next = screen.getByLabelText("貸方");
     expect(next).toHaveFocus();
     // フォーカスが移ったあとに、確定した「旅費」が元の入力欄に届く
-    const leftover = () => fireEvent.change(input, { target: { value: "5210 旅費交通費旅費" } });
     if (order === "input-first") {
-      leftover();
+      composedInput(input, "5210 旅費交通費旅費", "insertCompositionText");
       fireEvent.compositionEnd(input);
     } else {
       fireEvent.compositionEnd(input);
-      leftover();
+      composedInput(input, "5210 旅費交通費旅費", "insertFromComposition");
     }
     expect(onCommit).toHaveBeenCalledWith(accounts[2]);
     expect(input).toHaveValue("5210 旅費交通費");
@@ -214,6 +222,17 @@ describe("Combobox の日本語入力（変換中）", () => {
     fireEvent.compositionStart(input);
     fireEvent.change(input, { target: { value: "現" } });
     fireEvent.compositionEnd(input);
+    expect(input).toHaveValue("現");
+    expect(screen.getAllByRole("option").map((o) => o.textContent)).toEqual(["1010 現金"]);
+  });
+
+  it("候補を選んだあとに確定の入力が届かなくても、そのあとの貼り付けは捨てずに絞り込む", () => {
+    render(<StayHost />);
+    const input = startComposing();
+    fireEvent.click(screen.getByRole("option", { name: "5210 旅費交通費" }));
+    fireEvent.compositionEnd(input);
+    // keydown・compositionstart を伴わない編集（コンテキストメニューからの貼り付け）
+    fireEvent.input(input, { target: { value: "現" }, inputType: "insertFromPaste" });
     expect(input).toHaveValue("現");
     expect(screen.getAllByRole("option").map((o) => o.textContent)).toEqual(["1010 現金"]);
   });

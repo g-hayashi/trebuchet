@@ -89,6 +89,17 @@ describe("account-search（011 R5、D3）", () => {
       expect(hits(system("3010", "事業主借"), "j")).toEqual([true]);
     });
 
+    it("ヘボン式の打ちかけの f・c でも、1 文字目から候補が消えない", () => {
+      expect(hits(system("5190", "福利厚生費"), "f", "fu", "fukuri")).toEqual([true, true, true]);
+      expect(hits(system("5230", "地代家賃"), "c", "ch", "chidai")).toEqual([true, true, true]);
+    });
+
+    it("記号（- '）だけの入力は、ローマ字として読みと比べない", () => {
+      expect(codes("-")).toEqual([]);
+      expect(codes("'")).toEqual([]);
+      expect(codes(" - ")).toEqual([]);
+    });
+
     it("促音（っ）と、ん の nn・m の綴り", () => {
       expect(hits(system("5310", "雑費"), "zappi")).toEqual([true]);
       expect(hits(system("5270", "新聞図書費"), "shinbun", "shinnbunn", "shimbun")).toEqual([

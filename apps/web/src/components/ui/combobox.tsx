@@ -137,12 +137,12 @@ export function Combobox<T>({
   }, [open, activeIndex, baseId]);
 
   // 日本語入力の変換中か。変換中に候補をクリックすると、そのあとに確定した文字が入力として届く
-  // （Chrome は確定の通知の前、Safari は後）。その 1 回の入力は捨てて、選んだ候補の表示を保つ
+  // （Chrome は確定の通知の前、Safari は後に insertFromComposition で）。その入力だけは捨てて、選んだ候補の表示を保つ
   const composing = useRef(false);
-  const afterCompose = useRef<{ inputSeen: boolean } | null>(null);
+  const afterCompose = useRef(false);
 
   function commit(option: T) {
-    if (composing.current) afterCompose.current = { inputSeen: false };
+    if (composing.current) afterCompose.current = true;
     latestValue.current = option;
     onChange(option);
     setText(getLabel(option));
@@ -156,7 +156,7 @@ export function Combobox<T>({
     if (event.defaultPrevented) return;
     // 変換中の Enter・矢印は IME のもの（Safari は確定の Enter で isComposing が false のことがあり、keyCode 229 で見分ける）
     if (event.nativeEvent.isComposing || event.keyCode === 229) return;
-    afterCompose.current = null;
+    afterCompose.current = false;
     switch (event.key) {
       case "ArrowDown":
         event.preventDefault();
@@ -222,19 +222,18 @@ export function Combobox<T>({
         onCompositionStart={() => {
           composing.current = true;
           // 次の変換が始まったら、前の確定の入力はもう来ない（確定で次の欄へ移っても、blur では消さない）
-          afterCompose.current = null;
+          afterCompose.current = false;
         }}
         onCompositionEnd={() => {
           composing.current = false;
-          if (afterCompose.current?.inputSeen) afterCompose.current = null;
         }}
         onChange={(event) => {
-          const pending = afterCompose.current;
-          if (pending !== null) {
-            // 候補を選んだあとに届いた、変換の確定の入力
-            if (composing.current) pending.inputSeen = true;
-            else afterCompose.current = null;
-            return;
+          if (afterCompose.current) {
+            const { inputType } = event.nativeEvent as InputEvent;
+            // 候補を選んだあとに届いた、前の変換の確定の入力だけを捨てる。貼り付けなどほかの編集は受け付ける
+            if (composing.current || inputType === "insertCompositionText") return;
+            afterCompose.current = false;
+            if (inputType === "insertFromComposition") return;
           }
           setText(event.target.value);
           setTyping(true);
