@@ -1,6 +1,6 @@
 import { auditEntry } from "../audit.ts";
 import { combineErrors, type JournalContext, validateJournal } from "../journal.ts";
-import { RepositoryConflictError } from "../ports.ts";
+import { type LineLink, RepositoryConflictError } from "../ports.ts";
 import {
   err,
   type Journal,
@@ -35,40 +35,66 @@ function allowUsedAccounts(ctx: JournalContext, journal: Journal): JournalContex
   };
 }
 
-/** 訂正前の行に近い順（同じ貸借・科目・補助科目・金額 → 金額だけ違う → 貸借だけ同じ → どれでも） */
-const LINE_MATCHES: ((a: JournalLine, b: ValidLine) => boolean)[] = [
-  (a, b) =>
-    a.side === b.side &&
-    a.accountId === b.accountId &&
-    a.subAccountId === b.subAccountId &&
-    a.amount === b.amount,
-  (a, b) => a.side === b.side && a.accountId === b.accountId && a.subAccountId === b.subAccountId,
-  (a, b) => a.side === b.side,
-  () => true,
-];
+type LineMatch = (a: JournalLine, b: ValidLine) => boolean;
 
-/**
- * 訂正後の行に ID を振る。明細の結びつきが指す行（`linkedIds`）の ID は、訂正後のいちばん近い行に引き継ぐ
- * （結びつきは行を参照し、訂正しても明細は registered のまま: 006 INV-44）。ほかの行は新しい ID。
- * 引き継ぐ先の行が足りなければ undefined
- */
-function assignLineIds(
-  beforeLines: readonly JournalLine[],
-  linkedIds: readonly string[],
+const sameSide: LineMatch = (a, b) => a.side === b.side;
+const sameAccount: LineMatch = (a, b) =>
+  sameSide(a, b) && a.accountId === b.accountId && a.subAccountId === b.subAccountId;
+/** 明細の金額・口座に対応する部分。有効な結びつきの行はここを変えられない */
+const sameKey: LineMatch = (a, b) => sameAccount(a, b) && a.amount === b.amount;
+const sameAll: LineMatch = (a, b) =>
+  sameKey(a, b) && a.partnerId === b.partnerId && a.description === b.description;
+
+/** 有効な結びつきの行の引き継ぎ先（同じ貸借・科目・補助科目・金額だけ。その中で取引先・摘要も同じ行を優先） */
+const ACTIVE_MATCHES: LineMatch[] = [sameAll, sameKey];
+/** 失効済みの結びつきの行の引き継ぎ先（近い順。最後はどの行でも） */
+const REVOKED_MATCHES: LineMatch[] = [sameAll, sameKey, sameAccount, sameSide, () => true];
+
+const ACTIVE_LINE_CHANGED =
+  "明細と結びついた行の貸借・勘定科目・補助科目・金額は訂正で変えられません。結びつきを外すか、仕訳を取り消して明細から登録し直してください";
+const LINKED_LINE_REMOVED = "明細と結びついたことのある行は削除できません";
+
+/** `olds` の ID を、`matches` の順に、まだ ID のない訂正後の行（`ids` の空き）へ割り当てる。`ids` を書き換える */
+function assignTo(
+  ids: (string | undefined)[],
+  olds: readonly JournalLine[],
   afterLines: readonly ValidLine[],
-  nextId: () => string,
-): JournalLine[] | undefined {
-  const ids: (string | undefined)[] = afterLines.map(() => undefined);
-  const linked = beforeLines.filter((l) => linkedIds.includes(l.id));
-  for (const matches of LINE_MATCHES) {
-    for (const old of linked) {
+  matches: readonly LineMatch[],
+): boolean {
+  for (const match of matches) {
+    for (const old of olds) {
       if (ids.includes(old.id)) continue;
-      const i = afterLines.findIndex((l, j) => ids[j] === undefined && matches(old, l));
+      const i = afterLines.findIndex((l, j) => ids[j] === undefined && match(old, l));
       if (i >= 0) ids[i] = old.id;
     }
   }
-  if (linked.some((l) => !ids.includes(l.id))) return undefined;
-  return afterLines.map((l, i) => ({ ...l, id: ids[i] ?? nextId() }));
+  return olds.every((l) => ids.includes(l.id));
+}
+
+/**
+ * 訂正後の行に ID を振る。明細の結びつきが参照する行の ID は訂正後の行に引き継ぐ
+ * （結びつきは行を参照し、訂正しても明細は registered のまま: 006 INV-44）。ほかの行は新しい ID。
+ * 有効な結びつきを全部割り当ててから失効済みを割り当てる。引き継ぐ先がなければ VALIDATION
+ * （関係は同値なので、割り当ては先着でも、引き継げるかどうかは行の数だけで決まる）
+ */
+function assignLineIds(
+  beforeLines: readonly JournalLine[],
+  links: readonly LineLink[],
+  afterLines: readonly ValidLine[],
+  nextId: () => string,
+): Result<JournalLine[]> {
+  const activeIds = new Set(links.filter((l) => l.active).map((l) => l.lineId));
+  const revokedIds = new Set(links.filter((l) => !l.active).map((l) => l.lineId));
+  const active = beforeLines.filter((l) => activeIds.has(l.id));
+  const revoked = beforeLines.filter((l) => revokedIds.has(l.id) && !activeIds.has(l.id));
+  const ids: (string | undefined)[] = afterLines.map(() => undefined);
+  if (!assignTo(ids, active, afterLines, ACTIVE_MATCHES)) {
+    return validation(ACTIVE_LINE_CHANGED, { field: "lines" });
+  }
+  if (!assignTo(ids, revoked, afterLines, REVOKED_MATCHES)) {
+    return validation(LINKED_LINE_REMOVED, { field: "lines" });
+  }
+  return ok(afterLines.map((l, i) => ({ ...l, id: ids[i] ?? nextId() })));
 }
 
 /**
@@ -101,15 +127,13 @@ export function correctJournal(
     }
 
     const now = deps.clock.now();
-    const lines = assignLineIds(before.lines, tx.linkedLineIds(journalId), valid.lines, () =>
+    const lines = assignLineIds(before.lines, tx.lineLinks(journalId), valid.lines, () =>
       deps.ids.next(),
     );
-    if (lines === undefined) {
-      return validation("明細と結びついた行は削除できません", { field: "lines" });
-    }
+    if (!lines.ok) return lines;
     let after: Journal;
     try {
-      after = tx.replaceJournal(journalId, { ...valid, lines }, version, now);
+      after = tx.replaceJournal(journalId, { ...valid, lines: lines.value }, version, now);
     } catch (e) {
       if (e instanceof RepositoryConflictError) return err(versionConflict(before));
       throw e;

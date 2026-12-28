@@ -3,6 +3,7 @@ import {
   type JournalChainRef,
   type JournalReplacement,
   type LedgerRepository,
+  type LineLink,
   type NewJournal,
   RepositoryConflictError,
 } from "../../src/ports.ts";
@@ -109,9 +110,20 @@ export class InMemoryLedgerRepository implements LedgerRepository {
       .map((j) => structuredClone(j));
   }
 
-  /** 明細の結びつきは持たない */
-  linkedLineIds(_id: string): string[] {
-    return [];
+  /** 明細の結びつきが参照する行（テストが `setLineLinks` で設定する。既定は結びつきなし） */
+  private readonly links = new Map<string, LineLink[]>();
+
+  /** 仕訳の行の結びつきを設定する（同じ行の有効と失効は lineLinks で 1 件にまとめる） */
+  setLineLinks(journalId: string, links: readonly LineLink[]): void {
+    this.links.set(journalId, structuredClone([...links]));
+  }
+
+  lineLinks(id: string): LineLink[] {
+    const active = new Map<string, boolean>();
+    for (const l of this.links.get(id) ?? []) {
+      active.set(l.lineId, active.get(l.lineId) === true || l.active);
+    }
+    return [...active].map(([lineId, isActive]) => ({ lineId, active: isActive }));
   }
 
   correctionChains(rootIds: readonly string[]): JournalChainRef[] {

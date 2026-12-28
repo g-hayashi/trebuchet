@@ -6,6 +6,7 @@ import {
   type JournalQuery,
   type JournalReplacement,
   type LedgerRepository,
+  type LineLink,
   type NewJournal,
   type OpeningBalance,
   type Page,
@@ -143,14 +144,17 @@ export class DrizzleLedgerRepository implements LedgerRepository, ReportReposito
     return this.withLines(rows);
   }
 
-  linkedLineIds(id: string): string[] {
-    return this.db
-      .selectDistinct({ id: statementLinks.journalLineId })
+  /** 行が仕訳に属することはトリガー statement_links_line_in_journal が保証する（索引 statement_links_journal） */
+  lineLinks(id: string): LineLink[] {
+    const rows = this.db
+      .select({ lineId: statementLinks.journalLineId, revokedAt: statementLinks.revokedAt })
       .from(statementLinks)
-      .innerJoin(journalLines, eq(journalLines.id, statementLinks.journalLineId))
-      .where(eq(journalLines.journalId, id))
-      .all()
-      .map((r) => r.id);
+      .where(eq(statementLinks.journalId, id))
+      .all();
+    const active = new Map<string, boolean>();
+    for (const r of rows)
+      active.set(r.lineId, active.get(r.lineId) === true || r.revokedAt === null);
+    return [...active].map(([lineId, isActive]) => ({ lineId, active: isActive }));
   }
 
   /** 根の仕訳から訂正（`corrects_journal_id`。索引 `journals_corrects`）を再帰の CTE でたどる。根は分けて読む */
