@@ -273,7 +273,11 @@ export const fakeStatementUnitOfWork = (
   ledger = new InMemoryLedgerRepository(),
   masters = new InMemoryMasterRepository(),
   statements = new InMemoryStatementStore(),
-) => fakeUnitOfWork(ledger, masters, { statements });
+) => {
+  // db では帳簿の lineLinks が同じ DB の statement_links を読む
+  ledger.connectStatementLinks(statements);
+  return fakeUnitOfWork(ledger, masters, { statements });
+};
 export type FakeStatementUnitOfWork = ReturnType<typeof fakeStatementUnitOfWork>;
 
 /**

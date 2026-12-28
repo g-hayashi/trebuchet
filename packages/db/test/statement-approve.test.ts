@@ -5,6 +5,7 @@ import {
   approveCandidate,
   buildCandidates,
   commitStatementRows,
+  correctJournal,
   createJournal,
   excludeStatement,
   type JournalDraft,
@@ -280,6 +281,284 @@ describe("approveCandidate の永続化（実 DB）", () => {
     unwrap(unlinkStatement(deps(), statementIdOf(store, "家賃"), { reason: "誤り" }));
     unwrap(approveCandidate(deps(), statementIdOf(store, "家賃の二重"), { match: ref }));
     expect(store.listStatementLinks().filter((l) => l.revokedAt === null)).toHaveLength(1);
+  });
+});
+
+describe("明細と結びついた仕訳の訂正（INV-44）", () => {
+  const correct = (journalId: string, draft: JournalDraft) => {
+    const j = ledger.getJournal(journalId);
+    return correctJournal({ ledger, masters, ids, clock }, journalId, {
+      ...draft,
+      reason: "科目の誤り",
+      version: j?.version ?? 1,
+    });
+  };
+  /** 結びつきが指す行（仕訳の今の行から引く） */
+  const linkedLine = (statementId: string) => {
+    const link = store.listStatementLinks().find((l) => l.statementId === statementId);
+    return ledger
+      .getJournal(link?.journalId ?? "")
+      ?.lines.find((l) => l.id === link?.journalLineId);
+  };
+  const supplies = () => accountIdOf(masters, "消耗品費");
+
+  it("承認で作った仕訳の科目を訂正でき、結びつきは明細の口座の行を指したまま registered", () => {
+    mapAccount("サンプル銀行");
+    importRows([row({ content: "家賃", amount: -80_000 })]);
+    const id = statementIdOf(store, "家賃");
+    const journal = unwrap(approveCandidate(deps(), id, { draft: rentDraft() })).journal;
+    const fixed = unwrap(
+      correct(journal?.id ?? "", {
+        date: "2026-10-12",
+        memo: "家賃",
+        lines: [
+          { side: "debit", accountId: supplies(), amount: 80_000 },
+          { side: "credit", accountId: bank(), amount: 80_000 },
+        ],
+      }),
+    );
+    expect(fixed.lines.map((l) => l.accountId)).toEqual([supplies(), bank()]);
+    expect(linkedLine(id)?.accountId).toBe(bank());
+    expect(statusOf(id)).toBe("registered");
+  });
+
+  it("照合で結んだ仕訳の行の順を入れ替えても、結びつきは同じ口座の行に付いていく", () => {
+    mapAccount("サンプル銀行");
+    const j = addJournal(rentDraft("2026-10-12"));
+    importRows([row({ content: "家賃", amount: -80_000, date: "2026-10-12" })]);
+    const id = statementIdOf(store, "家賃");
+    const credit = j.lines.find((l) => l.side === "credit");
+    unwrap(approveCandidate(deps(), id, { match: { journalId: j.id, lineId: credit?.id ?? "" } }));
+    unwrap(
+      correct(j.id, {
+        date: "2026-10-12",
+        memo: "家賃",
+        lines: [
+          { side: "credit", accountId: bank(), amount: 80_000 },
+          { side: "debit", accountId: supplies(), amount: 50_000 },
+          { side: "debit", accountId: rent(), amount: 30_000 },
+        ],
+      }),
+    );
+    expect(linkedLine(id)).toMatchObject({ side: "credit", accountId: bank(), lineNo: 1 });
+    expect(statusOf(id)).toBe("registered");
+  });
+
+  it("振替の対（2 行とも結びつく仕訳）も訂正でき、2 件の結びつきが別々の行に残る", () => {
+    mapAccount("サンプル銀行");
+    mapAccount("テストカードA", { kind: "card", usage: "mixed", accountId: payable() });
+    importRows([
+      row({ content: "カード引落", amount: -30_000, transferFlag: true }),
+      row({
+        accountName: "テストカードA",
+        content: "お支払い",
+        amount: 30_000,
+        transferFlag: true,
+        date: "2026-10-12",
+      }),
+    ]);
+    unwrap(buildCandidates(deps()));
+    const journal = unwrap(approveCandidate(deps(), statementIdOf(store, "カード引落"))).journal;
+    const before = ledger.getJournal(journal?.id ?? "");
+    unwrap(
+      correct(journal?.id ?? "", {
+        date: before?.date ?? "",
+        memo: "カードの引落（訂正）",
+        lines: (before?.lines ?? []).map(({ side, accountId, subAccountId, amount }) => ({
+          side,
+          accountId,
+          ...(subAccountId === null ? {} : { subAccountId }),
+          amount,
+        })),
+      }),
+    );
+    expect(linkedLine(statementIdOf(store, "カード引落"))?.accountId).toBe(bank());
+    expect(linkedLine(statementIdOf(store, "お支払い"))?.accountId).toBe(payable());
+  });
+
+  it("有効な結びつきを先に割り当てる: 銀行の行を分け直しても、有効な明細は同じ金額の銀行の行に残り、失効済みは残りの行へ", () => {
+    mapAccount("サンプル銀行");
+    const j = addJournal({
+      date: "2026-10-12",
+      memo: "家賃",
+      lines: [
+        { side: "debit", accountId: rent(), amount: 20_000 },
+        { side: "credit", accountId: bank(), amount: 10_000 },
+        { side: "credit", accountId: bank(), amount: 10_000 },
+      ],
+    });
+    importRows([
+      row({ content: "家賃1", amount: -10_000, date: "2026-10-12" }),
+      row({ content: "家賃2", amount: -10_000, date: "2026-10-12" }),
+    ]);
+    const [, first, second] = j.lines;
+    const revokedId = statementIdOf(store, "家賃1");
+    const activeId = statementIdOf(store, "家賃2");
+    // 失効させる結びつきを 1 行目の銀行の行に、有効な結びつきを 2 行目の銀行の行に
+    unwrap(
+      approveCandidate(deps(), revokedId, { match: { journalId: j.id, lineId: first?.id ?? "" } }),
+    );
+    unwrap(unlinkStatement(deps(), revokedId, { reason: "誤って結びつけた" }));
+    unwrap(
+      approveCandidate(deps(), activeId, { match: { journalId: j.id, lineId: second?.id ?? "" } }),
+    );
+    expect(ledger.lineLinks(j.id)).toEqual(
+      expect.arrayContaining([
+        { lineId: first?.id, active: false },
+        { lineId: second?.id, active: true },
+      ]),
+    );
+
+    // 銀行の行を 1 行にすると、有効な結びつきの口座（普通預金）の合計が変わるので拒否
+    expectRejected(
+      j.id,
+      [
+        { side: "debit", accountId: rent(), amount: 10_000 },
+        { side: "credit", accountId: bank(), amount: 10_000 },
+      ],
+      "明細と結びついた口座（勘定科目・補助科目）の合計額は訂正で変えられません。結びつきを外すか、仕訳を取り消して明細から登録し直してください",
+    );
+    // 合計を保って銀行の行を分け直す（失効済みの行が先にあっても、有効な行が 10,000 の行を取る）
+    const fixed = unwrap(
+      correct(j.id, {
+        date: "2026-10-12",
+        memo: "家賃",
+        lines: [
+          { side: "debit", accountId: rent(), amount: 20_000 },
+          { side: "credit", accountId: bank(), amount: 5_000 },
+          { side: "credit", accountId: bank(), amount: 10_000 },
+          { side: "credit", accountId: bank(), amount: 5_000 },
+        ],
+      }),
+    );
+    expect(fixed.lines.map((l) => l.id).slice(1, 3)).toEqual([first?.id, second?.id]);
+    expect(linkedLine(activeId)).toMatchObject({
+      side: "credit",
+      accountId: bank(),
+      amount: 10_000,
+    });
+    expect(statusOf(activeId)).toBe("registered");
+    expect(statusOf(revokedId)).toBe("unprocessed");
+  });
+
+  /** 訂正を拒否し、仕訳・version・結びつき・監査が変わらないことを確かめる */
+  const expectRejected = (
+    journalId: string,
+    lines: JournalDraft["lines"],
+    message = "明細と結びついた行の貸借・勘定科目・補助科目・金額は訂正で変えられません。結びつきを外すか、仕訳を取り消して明細から登録し直してください",
+  ) => {
+    const before = { db: snapshot(), journal: ledger.getJournal(journalId) };
+    const result = correct(journalId, { date: "2026-10-12", memo: "家賃", lines });
+    expect(!result.ok && result.error).toMatchObject({
+      code: "VALIDATION",
+      message,
+      details: { field: "lines" },
+    });
+    expect({ db: snapshot(), journal: ledger.getJournal(journalId) }).toEqual(before);
+  };
+
+  it("出金 1,200 を銀行 700＋500 で承認し、結びついていない銀行の行と相手の行を 100 ずつ増やす訂正は拒否（口座の合計が変わる）", () => {
+    mapAccount("サンプル銀行");
+    importRows([row({ content: "備品", amount: -1_200 })]);
+    const id = statementIdOf(store, "備品");
+    const journal = unwrap(
+      approveCandidate(deps(), id, {
+        draft: {
+          date: "2026-10-10",
+          memo: "備品",
+          lines: [
+            { side: "debit", accountId: supplies(), amount: 1_200 },
+            { side: "credit", accountId: bank(), amount: 700 },
+            { side: "credit", accountId: bank(), amount: 500 },
+          ],
+        },
+      }),
+    ).journal;
+    const linked = linkedLine(id);
+    expect(linked?.accountId).toBe(bank());
+    // 結びついた行はそのまま、もう一方の銀行の行と相手の行を 100 増やす
+    const other = linked?.amount === 700 ? 500 : 700;
+    expectRejected(
+      journal?.id ?? "",
+      [
+        { side: "debit", accountId: supplies(), amount: 1_300 },
+        { side: "credit", accountId: bank(), amount: linked?.amount ?? 0 },
+        { side: "credit", accountId: bank(), amount: other + 100 },
+      ],
+      "明細と結びついた口座（勘定科目・補助科目）の合計額は訂正で変えられません。結びつきを外すか、仕訳を取り消して明細から登録し直してください",
+    );
+    expect(statusOf(id)).toBe("registered");
+  });
+
+  it("同額・同科目で税区分だけ・タグだけが違う行を並べ替えても、結びつきは同じ税区分・タグの行を指す", () => {
+    mapAccount("サンプル銀行");
+    const tagA = randomUUIDv7();
+    const tagB = randomUUIDv7();
+    masters.insertTag({ id: tagA, name: "定期" });
+    masters.insertTag({ id: tagB, name: "源泉" });
+    const j = addJournal({
+      date: "2026-10-12",
+      memo: "家賃",
+      lines: [
+        { side: "debit", accountId: rent(), amount: 3_000 },
+        { side: "credit", accountId: bank(), amount: 1_000, tagIds: [tagA, tagB] },
+        { side: "credit", accountId: bank(), amount: 1_000, taxCategory: "PURCHASE_10" },
+        { side: "credit", accountId: bank(), amount: 1_000 },
+      ],
+    });
+    importRows([
+      row({ content: "家賃1", amount: -1_000, date: "2026-10-12" }),
+      row({ content: "家賃2", amount: -1_000, date: "2026-10-12" }),
+    ]);
+    const [, tagged, taxed] = j.lines;
+    const plainTax = j.lines[3]?.taxCategory;
+    const taggedId = statementIdOf(store, "家賃1");
+    const taxedId = statementIdOf(store, "家賃2");
+    unwrap(
+      approveCandidate(deps(), taggedId, { match: { journalId: j.id, lineId: tagged?.id ?? "" } }),
+    );
+    unwrap(
+      approveCandidate(deps(), taxedId, { match: { journalId: j.id, lineId: taxed?.id ?? "" } }),
+    );
+    unwrap(
+      correct(j.id, {
+        date: "2026-10-12",
+        memo: "家賃",
+        lines: [
+          { side: "debit", accountId: rent(), amount: 3_000 },
+          { side: "credit", accountId: bank(), amount: 1_000 },
+          { side: "credit", accountId: bank(), amount: 1_000, tagIds: [tagB, tagA] },
+          { side: "credit", accountId: bank(), amount: 1_000, taxCategory: "PURCHASE_10" },
+        ],
+      }),
+    );
+    expect(plainTax).not.toBe("PURCHASE_10");
+    expect(new Set(linkedLine(taggedId)?.tagIds)).toEqual(new Set([tagA, tagB]));
+    expect(linkedLine(taxedId)).toMatchObject({ taxCategory: "PURCHASE_10", tagIds: [] });
+  });
+
+  it("結びついた行の金額を変える訂正は拒否され、DB は変わらない", () => {
+    mapAccount("サンプル銀行");
+    importRows([row({ content: "家賃", amount: -80_000 })]);
+    const id = statementIdOf(store, "家賃");
+    const journal = unwrap(approveCandidate(deps(), id, { draft: rentDraft() })).journal;
+    expectRejected(journal?.id ?? "", [
+      { side: "debit", accountId: rent(), amount: 70_000 },
+      { side: "credit", accountId: bank(), amount: 70_000 },
+    ]);
+    expect(statusOf(id)).toBe("registered");
+  });
+
+  it("結びついた行の科目を変える訂正も拒否され、DB は変わらない", () => {
+    mapAccount("サンプル銀行");
+    importRows([row({ content: "家賃", amount: -80_000 })]);
+    const id = statementIdOf(store, "家賃");
+    const journal = unwrap(approveCandidate(deps(), id, { draft: rentDraft() })).journal;
+    expectRejected(journal?.id ?? "", [
+      { side: "debit", accountId: rent(), amount: 80_000 },
+      { side: "credit", accountId: payable(), amount: 80_000 },
+    ]);
+    expect(linkedLine(id)?.accountId).toBe(bank());
   });
 });
 

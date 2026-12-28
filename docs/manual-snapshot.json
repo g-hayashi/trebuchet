@@ -74,8 +74,8 @@
     "entities": {
       "sources": {
         "apps/web/src/features/entities": "5ac6d0eeb5cab653133bfb4f0a5a6e61c4dadf53e4312e7f4f96ffd7c961af13",
-        "packages/domain/src/usecases/create-entity.ts": "21f4610ced32133cb07af462d6e42edd6128613c3029280b3d0a7da0cb81b65e",
-        "packages/domain/src/usecases/demo-entity.ts": "e0b4700c2e6ae2a7b7c19fcda6cf5619247754d4f29bae5c5df896de82ebca43",
+        "packages/domain/src/usecases/create-entity.ts": "867b1dd2888daa2eca7798aa7eb9b7c74ffffbb1fc8a0c763d1657cc2d16cadd",
+        "packages/domain/src/usecases/demo-entity.ts": "a7e0b590540bcbf5dd09238edb36437f53e659ae5797437bf46f2801f9569afb",
         "apps/web/src/components/layout/DemoBanner.tsx": "9045fce5cece43ef4b98a66f7032c519d3107fbf6e2d8be5abbf2be1d0d0a41d",
         "apps/web/src/components/layout": "78843d7a9ab4e2f2483358df88b29dcbeca4b117598f7621763f7c2fb56ea405",
         "apps/web/src/components/ui": "2fa8d655675e650e56b0dd868bde390504dde7cb468f4580dbcbfea734e2ca3d",
@@ -102,7 +102,7 @@
         "article": "3dd7bf86eb37b940673ab62f76e9af354b90e9166b6378e30a6d06c84bfe6689"
       },
       "images": {
-        "apps/web/public/manual/entity-lifecycle.png": "ff2d71b44875cc246b9fb3872b845b716e0cf0fb2727aa193f62bfdd72b22c7a"
+        "apps/web/public/manual/entity-lifecycle.png": "f00b189446f06fd2d5d8ca09e5d56fa5dc7d0c3cd95c62449bd951121416a85c"
       }
     },
     "home": {
@@ -119,14 +119,14 @@
         "article": "abd54de0bb5814c26199353250312b8584f721c0be4814b0cdacd9b6fdc9b23e"
       },
       "images": {
-        "apps/web/public/manual/home.png": "de3e45d708457db2acd3f9a05bc8626224c7695f37f40e3eaed04a5724be0c42"
+        "apps/web/public/manual/home.png": "2a79eb8b559caef5490bbabedc98b1bb94acc51e5726c75fb40ee0d2dbacd72e"
       }
     },
     "journals": {
       "sources": {
         "apps/web/src/features/journals": "a52755351a73d39ba618a20c3871d814cf3de4736d34cd29c723aed071a4df29",
         "apps/web/src/features/ai-assist": "24c346a0eb04e596fc9748df07f9920d984272244b745f4792552dc2d181c416",
-        "packages/domain/src/usecases/create-journal.ts": "f31e31a5715805e212e3c23e345aa3bfab99ccb9b01ccc741162dde39a004704",
+        "packages/domain/src/usecases/create-journal.ts": "83c6f14cc734f8735cea8a2513682cc0c911d1d53091ec7b158d3b8b9d7fcf4a",
         "apps/web/src/components/layout": "78843d7a9ab4e2f2483358df88b29dcbeca4b117598f7621763f7c2fb56ea405",
         "apps/web/src/components/ui": "2fa8d655675e650e56b0dd868bde390504dde7cb468f4580dbcbfea734e2ca3d",
         "apps/web/src/index.css": "860afd5d7d948ce21c20cfcb81d411024b7051a9840080e8f9ca40f12ced798b",
@@ -138,16 +138,16 @@
       "images": {
         "apps/web/public/manual/journals.png": "5c2d8baead0fc5949230b46a91305ebadba21b7540b4aadb08362740893c7fad",
         "apps/web/public/manual/journals-detailed.png": "22d79ed2fae73b15c5a5267ee62034380e9e4fede6458f7779a401f1deb4f96a",
-        "apps/web/public/manual/journal-detail.png": "f070dd5885a30b11f798d5dc12d1d882f09a24e51647859a628f1f2fa5e85288"
+        "apps/web/public/manual/journal-detail.png": "e5cb468492b93c40363e25b95d7edef55b8a41b98c854a01f30197cc7ada2af2"
       }
     },
     "journal-detail": {
       "sources": {
         "apps/web/src/features/journals/JournalDetailContent.tsx": "a500948fa34518003de007cf2404e5418b25c2b7b5fdd218716579df303ca69d",
         "apps/web/src/routes/e/$entityId/journals": "e0e47bbf27ea2ed196fed2bbc4f323def809bb0fcba70237ada32c24d67863e1",
-        "packages/domain/src/usecases/journal-edit.ts": "cda7e7300ae72aaaa4679a92f1b60de7c96ca42164bf38044a4a12fcdbb2c876",
-        "packages/domain/src/usecases/correct-journal.ts": "c6c97145d04a0be4cce3c2fdf42682baf79ae7132c7e474c26c1db018428cdf0",
-        "packages/domain/src/usecases/void-journal.ts": "0cc6f8666d038a5714913b8a5c13ff83964ab35b61673c549b4d1dabf3195e70",
+        "packages/domain/src/usecases/journal-edit.ts": "c5cc755af4ebf146be0d5685d80cc58f2008ae9678269f889d277d731ce3e919",
+        "packages/domain/src/usecases/correct-journal.ts": "23723e27f79227a200bbc1fa855069f7f8b0889fd579e7df518043f6c4a044a0",
+        "packages/domain/src/usecases/void-journal.ts": "228ac5841932f5d31a4ed592e1612c2bf0bdfa5f519fdae9f3d4411a63398537",
         "apps/web/src/components/layout": "78843d7a9ab4e2f2483358df88b29dcbeca4b117598f7621763f7c2fb56ea405",
         "apps/web/src/components/ui": "2fa8d655675e650e56b0dd868bde390504dde7cb468f4580dbcbfea734e2ca3d",
         "apps/web/src/index.css": "860afd5d7d948ce21c20cfcb81d411024b7051a9840080e8f9ca40f12ced798b",
@@ -155,16 +155,16 @@
         "packages/schema/src": "4242d8f5b67f61963cce1a6c5c61988794cfe0c9548149d272996a4bedd1a368",
         "apps/web/src/routes/e/$entityId/journals/$journalId.tsx": "67f81c0e7ec9b178a2ab1be07d230265963fc792cdc77a2f6fbc7b796db6035f",
         "apps/web/src/routes/e/$entityId/journals/index.tsx": "1333bf5a7e122084f67d8d147ec371fab53d813f0b198e2b4ce3de106600b1d7",
-        "article": "e7d3790b7d74ec30b6546f9cc2e229c9fce5ed8cd17776027d95c126e9ab0e89"
+        "article": "842311bf4a875bf01a760803f7787104e7ff18cb4d726111d50d458916aa3564"
       },
       "images": {
-        "apps/web/public/manual/journal-detail.png": "f070dd5885a30b11f798d5dc12d1d882f09a24e51647859a628f1f2fa5e85288"
+        "apps/web/public/manual/journal-detail.png": "e5cb468492b93c40363e25b95d7edef55b8a41b98c854a01f30197cc7ada2af2"
       }
     },
     "recurring": {
       "sources": {
         "apps/web/src/features/recurring": "1d5ae7546bd2a9ccad961e92b99581415361ed7f2914b872512eb82b87c29dc4",
-        "packages/domain/src/usecases/recurring.ts": "0fbae75d18a4e5c8db26b4265e0b2ef3dc1234205204225d872f4b4d4d6ae13f",
+        "packages/domain/src/usecases/recurring.ts": "1f12f72cd7423c0aba491381021d4c445e9b8194c8188471d8189288042a1d9f",
         "apps/web/src/components/layout": "78843d7a9ab4e2f2483358df88b29dcbeca4b117598f7621763f7c2fb56ea405",
         "apps/web/src/components/ui": "2fa8d655675e650e56b0dd868bde390504dde7cb468f4580dbcbfea734e2ca3d",
         "apps/web/src/index.css": "860afd5d7d948ce21c20cfcb81d411024b7051a9840080e8f9ca40f12ced798b",
@@ -182,8 +182,8 @@
     "statements-import": {
       "sources": {
         "apps/web/src/features/statements": "0dfca8e05badfbe503eebb99b3893b86be8a12009f5a06c904b0be8693e0d8e1",
-        "packages/domain/src/statements": "2ab92a0805c922e737e704f002839398bc299f22ea862b49552227f209dd7a39",
-        "packages/domain/src/usecases/statements.ts": "39ee25557b87edddd449d5bcfa1b78be2a5508745541807aaa06b8d55f964e6b",
+        "packages/domain/src/statements": "9b608c907ed16ec88f5f3794d47d61111b07e920700abfa024a773d8bdc0d312",
+        "packages/domain/src/usecases/statements.ts": "19ff65672d55afbb467cc92a6f432b04c874ef84539c6b820057147baf26090a",
         "apps/web/src/components/layout": "78843d7a9ab4e2f2483358df88b29dcbeca4b117598f7621763f7c2fb56ea405",
         "apps/web/src/components/ui": "2fa8d655675e650e56b0dd868bde390504dde7cb468f4580dbcbfea734e2ca3d",
         "apps/web/src/index.css": "860afd5d7d948ce21c20cfcb81d411024b7051a9840080e8f9ca40f12ced798b",
@@ -202,7 +202,7 @@
       "sources": {
         "apps/web/src/features/statements/ReviewTable.tsx": "88948952137394d1752ed0f42a6166c894eb684197f7247a84d25953ef3556fe",
         "apps/web/src/features/statements/StatementList.tsx": "14b8605a34c33d559ca9fcc89506918411c3d1204a495017ea670159f1a77af3",
-        "packages/domain/src/usecases/statements.ts": "39ee25557b87edddd449d5bcfa1b78be2a5508745541807aaa06b8d55f964e6b",
+        "packages/domain/src/usecases/statements.ts": "19ff65672d55afbb467cc92a6f432b04c874ef84539c6b820057147baf26090a",
         "apps/web/src/components/layout": "78843d7a9ab4e2f2483358df88b29dcbeca4b117598f7621763f7c2fb56ea405",
         "apps/web/src/components/ui": "2fa8d655675e650e56b0dd868bde390504dde7cb468f4580dbcbfea734e2ca3d",
         "apps/web/src/index.css": "860afd5d7d948ce21c20cfcb81d411024b7051a9840080e8f9ca40f12ced798b",
@@ -219,7 +219,7 @@
       "sources": {
         "apps/web/src/features/statements": "0dfca8e05badfbe503eebb99b3893b86be8a12009f5a06c904b0be8693e0d8e1",
         "packages/domain/src/statements/rules.ts": "7d05913b6c47cba51d8e34c7aaa0735962199549f9b1e32a95bc7b48c5098397",
-        "packages/domain/src/usecases/inference-rules.ts": "b1c8ac10604074bb5b6723386b5e11e64850794b3c0c7942dd2cfacd40b02a0f",
+        "packages/domain/src/usecases/inference-rules.ts": "73c4aeebdf84258135e97f9992990f7f4ec682a135fffca07fd38aeb9ef165db",
         "apps/web/src/components/layout": "78843d7a9ab4e2f2483358df88b29dcbeca4b117598f7621763f7c2fb56ea405",
         "apps/web/src/components/ui": "2fa8d655675e650e56b0dd868bde390504dde7cb468f4580dbcbfea734e2ca3d",
         "apps/web/src/index.css": "860afd5d7d948ce21c20cfcb81d411024b7051a9840080e8f9ca40f12ced798b",
@@ -230,14 +230,14 @@
         "article": "a137b85d29cfa897998078726e81e7b6a74a9768393f548f60d5cb4ed4150e34"
       },
       "images": {
-        "apps/web/public/manual/statement-settings.png": "6681fc3c11f7ffd5206b22f653314c0eae12f7fa4bb2743b38f6c97fe799d913"
+        "apps/web/public/manual/statement-settings.png": "5abb535617c51f00414cbaa9091417f94e8d82dedd6fc2e93dea84e0327980ed"
       }
     },
     "receipts": {
       "sources": {
         "apps/web/src/features/receipts": "feb3ca0250d3ec61098d826f52eb0129e74966e2cfbcde54ec97803c39fd0c83",
         "packages/schema/src/receipts.ts": "4b97b07aae7f1814f6ae3f90fce6ee899167215ab2a6a7e8f72c1cc0e6e6a5e8",
-        "packages/domain/src/usecases/receipts.ts": "c1cce11fb70bec542c64c5908f1a075f7c778b8ff74e411c4eff65c73da3af68",
+        "packages/domain/src/usecases/receipts.ts": "2d84a3218769f3dde2f2a8b4485ed4b4ea216481f481a6196336907c963b6688",
         "apps/web/src/components/layout": "78843d7a9ab4e2f2483358df88b29dcbeca4b117598f7621763f7c2fb56ea405",
         "apps/web/src/components/ui": "2fa8d655675e650e56b0dd868bde390504dde7cb468f4580dbcbfea734e2ca3d",
         "apps/web/src/index.css": "860afd5d7d948ce21c20cfcb81d411024b7051a9840080e8f9ca40f12ced798b",
@@ -254,7 +254,7 @@
     "receipt-detail": {
       "sources": {
         "apps/web/src/features/receipts": "feb3ca0250d3ec61098d826f52eb0129e74966e2cfbcde54ec97803c39fd0c83",
-        "packages/domain/src/usecases/receipts.ts": "c1cce11fb70bec542c64c5908f1a075f7c778b8ff74e411c4eff65c73da3af68",
+        "packages/domain/src/usecases/receipts.ts": "2d84a3218769f3dde2f2a8b4485ed4b4ea216481f481a6196336907c963b6688",
         "apps/web/src/components/layout": "78843d7a9ab4e2f2483358df88b29dcbeca4b117598f7621763f7c2fb56ea405",
         "apps/web/src/components/ui": "2fa8d655675e650e56b0dd868bde390504dde7cb468f4580dbcbfea734e2ca3d",
         "apps/web/src/index.css": "860afd5d7d948ce21c20cfcb81d411024b7051a9840080e8f9ca40f12ced798b",
@@ -271,7 +271,7 @@
     "invoices": {
       "sources": {
         "apps/web/src/features/invoicing": "2f9c5b99fee1dfe47e5ebffcd098db19312eabbfd1024726ab8faecb3e3f7e98",
-        "packages/domain/src/usecases/invoicing.ts": "28c68bb7bd5cdaf246140bc7047d7b23c9fa67a1d4dd84b4498cbcb82e9e419a",
+        "packages/domain/src/usecases/invoicing.ts": "bed68690805cfa3e084f2cfe891e82fe627b447c9f4e2486b099f88ede557dc6",
         "apps/web/src/components/layout": "78843d7a9ab4e2f2483358df88b29dcbeca4b117598f7621763f7c2fb56ea405",
         "apps/web/src/components/ui": "2fa8d655675e650e56b0dd868bde390504dde7cb468f4580dbcbfea734e2ca3d",
         "apps/web/src/index.css": "860afd5d7d948ce21c20cfcb81d411024b7051a9840080e8f9ca40f12ced798b",
@@ -283,8 +283,8 @@
         "article": "d94e0fc7ae652a0efadffaf231a6d3d2f73d7292c359ebf830dfad7abe66c364"
       },
       "images": {
-        "apps/web/public/manual/invoices.png": "5960a0c6dc118c8e824e62800a22e34daccce98ab826303b0b88d83bae1a3a4b",
-        "apps/web/public/manual/payments.png": "fcc0dd5c241f3f255258f9d4f94ffa487c6228cf3ec5ff4ed8fe4ea90f7c17fe"
+        "apps/web/public/manual/invoices.png": "21d97dc7629b2a914fbcdfdb8cf7407177c61ecafa640151c77f9ec705e28fd5",
+        "apps/web/public/manual/payments.png": "4e91f9fbc821ccc1a925dfa34e56fbaebf5281070ceca5ba4525dfbd5693e5a6"
       }
     },
     "payments": {
@@ -292,7 +292,7 @@
         "apps/web/src/features/invoicing/InvoiceDetail.tsx": "d9e1d828a460b22445b58c0e4b15b05b8e88b312eb2812a12d8bdde382ad3fe4",
         "apps/web/src/features/invoicing/PaymentForm.tsx": "b2ddf4d31400016eaaf158d5e44adddbc380b239e0a6063db33eef1fa55b4922",
         "apps/web/src/features/invoicing/WithholdingList.tsx": "d091fece221d06b0194eec8d4741921a650fc42157f29f02f4f28f620a9fb6c3",
-        "packages/domain/src/usecases/invoicing.ts": "28c68bb7bd5cdaf246140bc7047d7b23c9fa67a1d4dd84b4498cbcb82e9e419a",
+        "packages/domain/src/usecases/invoicing.ts": "bed68690805cfa3e084f2cfe891e82fe627b447c9f4e2486b099f88ede557dc6",
         "apps/web/src/components/layout": "78843d7a9ab4e2f2483358df88b29dcbeca4b117598f7621763f7c2fb56ea405",
         "apps/web/src/components/ui": "2fa8d655675e650e56b0dd868bde390504dde7cb468f4580dbcbfea734e2ca3d",
         "apps/web/src/index.css": "860afd5d7d948ce21c20cfcb81d411024b7051a9840080e8f9ca40f12ced798b",
@@ -303,7 +303,7 @@
         "article": "8ef393527d7666f22fe79abca75226f4823a0260dd1dc0f5932d469e0e71c747"
       },
       "images": {
-        "apps/web/public/manual/payments.png": "fcc0dd5c241f3f255258f9d4f94ffa487c6228cf3ec5ff4ed8fe4ea90f7c17fe"
+        "apps/web/public/manual/payments.png": "4e91f9fbc821ccc1a925dfa34e56fbaebf5281070ceca5ba4525dfbd5693e5a6"
       }
     },
     "invoice-settings": {
@@ -347,7 +347,7 @@
       "sources": {
         "apps/web/src/features/blue-return": "dfcc9274806ac012d46ed6b33fa0cef20d03d43b854edc372a43fea1336ad0dc",
         "packages/domain/src/blue-return": "56b16bb7e3104442ce12594cc5b5a21c3f7d255a2719770738e10078d034242d",
-        "packages/domain/src/usecases/blue-return.ts": "4d89bdb5ef6c290d4c3192cc456741a6678493199f884ff65938f2e77526abdb",
+        "packages/domain/src/usecases/blue-return.ts": "ada40503f9039b4d0d057ac41f4b5a9a092f308336dbc1cf54ca0e2d4484bee1",
         "apps/web/src/components/layout": "78843d7a9ab4e2f2483358df88b29dcbeca4b117598f7621763f7c2fb56ea405",
         "apps/web/src/components/ui": "2fa8d655675e650e56b0dd868bde390504dde7cb468f4580dbcbfea734e2ca3d",
         "apps/web/src/index.css": "860afd5d7d948ce21c20cfcb81d411024b7051a9840080e8f9ca40f12ced798b",
@@ -382,7 +382,7 @@
       "sources": {
         "apps/web/src/features/fixed-assets": "139d9b0468af40da1ed93f043368366183f88567b6c373c0c11140a266fabf35",
         "packages/domain/src/blue-return/depreciation.ts": "40e249ed65cce886e76c13405900539885f0fc84529b6d24db0926dd82ad210e",
-        "packages/domain/src/usecases/blue-return.ts": "4d89bdb5ef6c290d4c3192cc456741a6678493199f884ff65938f2e77526abdb",
+        "packages/domain/src/usecases/blue-return.ts": "ada40503f9039b4d0d057ac41f4b5a9a092f308336dbc1cf54ca0e2d4484bee1",
         "apps/web/src/components/layout": "78843d7a9ab4e2f2483358df88b29dcbeca4b117598f7621763f7c2fb56ea405",
         "apps/web/src/components/ui": "2fa8d655675e650e56b0dd868bde390504dde7cb468f4580dbcbfea734e2ca3d",
         "apps/web/src/index.css": "860afd5d7d948ce21c20cfcb81d411024b7051a9840080e8f9ca40f12ced798b",
@@ -398,7 +398,7 @@
     "deferred-assets": {
       "sources": {
         "apps/web/src/features/deferred-assets": "73e29508bdb5f77bb8d48fd64333c05cf0b5a5d5e942c715e1e2b46ab12e28a0",
-        "packages/domain/src/usecases/deferred-assets.ts": "e929de46873710d0ac0b5eb418d634d4a5c88fc113ab3e3cd9c29bf3cf02da03",
+        "packages/domain/src/usecases/deferred-assets.ts": "6197cfbdc80536fbac18c7aefe29d2e67bc1efccd96f6c96c0fd69d65dde85d8",
         "apps/web/src/components/layout": "78843d7a9ab4e2f2483358df88b29dcbeca4b117598f7621763f7c2fb56ea405",
         "apps/web/src/components/ui": "2fa8d655675e650e56b0dd868bde390504dde7cb468f4580dbcbfea734e2ca3d",
         "apps/web/src/index.css": "860afd5d7d948ce21c20cfcb81d411024b7051a9840080e8f9ca40f12ced798b",
@@ -416,8 +416,8 @@
         "apps/web/src/features/export": "9f323e632a1f6da3fe44bb29cbfccd5bcf97251b904032513b3c25223f5f79ba",
         "apps/web/src/routes/e/$entityId/export.tsx": "0c44db6922d2491fe526ccef20c59184bb18a551df7600817dbcbed7ab1a8add",
         "apps/server/src/routes/export.ts": "ffc94a11b986fb3209b6114ba6d8403cb3284014128fd630e09d2bf4e9599d13",
-        "packages/domain/src/usecases/export.ts": "33ef274c831548f59de3b9265f5e4c7c7ed382b5d87a5e6457462fda86d033c3",
-        "packages/domain/src/export": "a26f6133a5dfc65d784f061e10b6d1fb6cd281a2b7d30e021c64711e1998e257",
+        "packages/domain/src/usecases/export.ts": "89b179d5ed910f2887ee73df07991bfc8a4e846a24b9e192af8985b72de47e7a",
+        "packages/domain/src/export": "c78e8e24463dbbaaa1c50462292f4c042358a01ebf66a139d412f7ea51bc3465",
         "apps/web/src/components/layout": "78843d7a9ab4e2f2483358df88b29dcbeca4b117598f7621763f7c2fb56ea405",
         "apps/web/src/components/ui": "2fa8d655675e650e56b0dd868bde390504dde7cb468f4580dbcbfea734e2ca3d",
         "apps/web/src/index.css": "860afd5d7d948ce21c20cfcb81d411024b7051a9840080e8f9ca40f12ced798b",
@@ -434,7 +434,7 @@
         "apps/web/src/features/masters": "f8f6350fa2ab390f63f18884f17b6ffb1d60ba32484becd4fe14d1ca0ff26714",
         "apps/web/src/features/entities": "5ac6d0eeb5cab653133bfb4f0a5a6e61c4dadf53e4312e7f4f96ffd7c961af13",
         "apps/web/src/features/invoicing/BillingTermsFields.tsx": "2189df6eca3806bedd485db9e98a0ec988f6918c055fdf571eed16870a22a058",
-        "packages/domain/src/usecases/masters.ts": "c49acd44ab008934e40bbde1261c5628ff4db4ed5006ae7bf4da8cda006590e7",
+        "packages/domain/src/usecases/masters.ts": "5a4f529a98f05703dcc44d4789c195908f6ad21a9038daba3c87212dffcd8dad",
         "apps/web/src/components/layout": "78843d7a9ab4e2f2483358df88b29dcbeca4b117598f7621763f7c2fb56ea405",
         "apps/web/src/components/ui": "2fa8d655675e650e56b0dd868bde390504dde7cb468f4580dbcbfea734e2ca3d",
         "apps/web/src/index.css": "860afd5d7d948ce21c20cfcb81d411024b7051a9840080e8f9ca40f12ced798b",
@@ -454,7 +454,7 @@
       "sources": {
         "apps/web/src/features/periods": "14d7b697795d26e8529fa91a66d81e30e4315a3adf6f4b9353a82e4e02d65248",
         "apps/web/src/routes/e/$entityId/periods": "08df61bec4c9c44d88b87abec88c92f6f90b77ec1ae9301a84d7ca8c9610ea36",
-        "packages/domain/src/usecases/close-period.ts": "d78b5419f3b227b970b1b837e861443be2c8a4e1d6e119394cdbb850a20c1603",
+        "packages/domain/src/usecases/close-period.ts": "6a5029108cc4eb06dc4af831e6ceed9f50c3410db8769db64912542075fd5ebc",
         "apps/web/src/components/layout": "78843d7a9ab4e2f2483358df88b29dcbeca4b117598f7621763f7c2fb56ea405",
         "apps/web/src/components/ui": "2fa8d655675e650e56b0dd868bde390504dde7cb468f4580dbcbfea734e2ca3d",
         "apps/web/src/index.css": "860afd5d7d948ce21c20cfcb81d411024b7051a9840080e8f9ca40f12ced798b",
@@ -473,7 +473,7 @@
         "apps/web/src/features/imports": "046b7a9251f0646a2d801ad58019e1faf2469f9fc7ff31bd3ee3b15c52a14ada",
         "apps/web/src/routes/e/$entityId/imports": "18e061ed55f26e02b8fcc96be1ec81a5455a85d0ee68deb7514f6abb990fd1fc",
         "packages/domain/src/import": "d78cf11378a88893ae2ddb127d2c74e4d720fd2f2b66150db6ffaebf24301f9e",
-        "packages/domain/src/usecases/import-freee.ts": "61147c61be1b94197adffc8c394ffb5f3ed6d7296ce22641a9f0eebf28791553",
+        "packages/domain/src/usecases/import-freee.ts": "9883cd7d79108997ef6812d6cb59b3a873d908d08f4b164319172d844d525d67",
         "apps/web/src/components/layout": "78843d7a9ab4e2f2483358df88b29dcbeca4b117598f7621763f7c2fb56ea405",
         "apps/web/src/components/ui": "2fa8d655675e650e56b0dd868bde390504dde7cb468f4580dbcbfea734e2ca3d",
         "apps/web/src/index.css": "860afd5d7d948ce21c20cfcb81d411024b7051a9840080e8f9ca40f12ced798b",
@@ -519,7 +519,7 @@
         "article": "f6a05b30be6eba03d68408bf199aeb1b48cdb35e60f973a41b482985e2b9fb67"
       },
       "images": {
-        "apps/web/public/manual/security.png": "510badfa0976d3e7cef2000cd07638959b645397fb67b5b15b326614c2da51ee"
+        "apps/web/public/manual/security.png": "6c44b2fc0384de887cff5df0f61291944f7056830f73893d823cc846f0d96cac"
       }
     },
     "backup": {
@@ -536,7 +536,7 @@
         "article": "4d30097222cb0c5cbd200ea22b9cb6175a274c65c3d91b06a58dbca0f076ff70"
       },
       "images": {
-        "apps/web/public/manual/backup.png": "747f18221779b9754b474468a719bb751d20075b191a76ed5ce5a1203eabb104"
+        "apps/web/public/manual/backup.png": "5e300b0d9c60e3ffdb08b3162da354284b3e3f29acc30d137a8e26638264b909"
       }
     },
     "ai": {

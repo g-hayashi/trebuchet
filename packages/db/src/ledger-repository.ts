@@ -6,6 +6,7 @@ import {
   type JournalQuery,
   type JournalReplacement,
   type LedgerRepository,
+  type LineLink,
   type NewJournal,
   type OpeningBalance,
   type Page,
@@ -27,6 +28,7 @@ import {
   journals,
   openingBalances,
   partners,
+  statementLinks,
   subAccounts,
 } from "./schema/tenant.ts";
 
@@ -103,6 +105,9 @@ export class DrizzleLedgerRepository implements LedgerRepository, ReportReposito
         .where(and(eq(journals.id, id), eq(journals.version, expectedVersion)))
         .run();
       if (result.changes === 0) throw conflict(id, expectedVersion);
+      // statement_links が指す行は同じ ID で入れ直す（ドメインが引き継ぐ）ので、
+      // 外部キーの検査をトランザクションの終わりまで遅らせる（COMMIT で自動的に戻る）
+      tx.run(sql`PRAGMA defer_foreign_keys = ON`);
       // journal_line_tags は ON DELETE CASCADE で消える
       tx.delete(journalLines).where(eq(journalLines.journalId, id)).run();
       insertLines(tx, id, journal.lines);
@@ -137,6 +142,19 @@ export class DrizzleLedgerRepository implements LedgerRepository, ReportReposito
       .orderBy(asc(journals.journalNo))
       .all();
     return this.withLines(rows);
+  }
+
+  /** 行が仕訳に属することはトリガー statement_links_line_in_journal が保証する（索引 statement_links_journal） */
+  lineLinks(id: string): LineLink[] {
+    const rows = this.db
+      .select({ lineId: statementLinks.journalLineId, revokedAt: statementLinks.revokedAt })
+      .from(statementLinks)
+      .where(eq(statementLinks.journalId, id))
+      .all();
+    const active = new Map<string, boolean>();
+    for (const r of rows)
+      active.set(r.lineId, active.get(r.lineId) === true || r.revokedAt === null);
+    return [...active].map(([lineId, isActive]) => ({ lineId, active: isActive }));
   }
 
   /** 根の仕訳から訂正（`corrects_journal_id`。索引 `journals_corrects`）を再帰の CTE でたどる。根は分けて読む */

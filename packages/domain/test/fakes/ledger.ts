@@ -3,10 +3,21 @@ import {
   type JournalChainRef,
   type JournalReplacement,
   type LedgerRepository,
+  type LineLink,
   type NewJournal,
   RepositoryConflictError,
 } from "../../src/ports.ts";
-import type { AuditEntry, Journal, JournalQuery, Page, Result } from "../../src/types.ts";
+import type {
+  AuditEntry,
+  Journal,
+  JournalQuery,
+  Page,
+  Result,
+  StatementLinkRecord,
+} from "../../src/types.ts";
+
+/** 明細の結びつきの読み元（`InMemoryStatementStore` が満たす） */
+type LinkSource = { readonly state: { readonly links: readonly StatementLinkRecord[] } };
 
 /** LedgerRepository のフェイク。transaction は err か例外のときに状態を巻き戻す */
 export class InMemoryLedgerRepository implements LedgerRepository {
@@ -107,6 +118,26 @@ export class InMemoryLedgerRepository implements LedgerRepository {
       .filter((j) => j.correctsJournalId === id)
       .sort((a, b) => a.journalNo - b.journalNo)
       .map((j) => structuredClone(j));
+  }
+
+  /**
+   * 明細の結びつきを持つストア（偽物の明細の `state.links`）。db では同じ DB の statement_links を読むので、
+   * `fakeStatementUnitOfWork` が帳簿とつなぐ。つながっていなければ結びつきはない
+   */
+  private statementLinks: LinkSource | undefined;
+
+  /** 明細のストアとつなぐ（`state` は UnitOfWork の巻き戻しで差し替わるので、読むたびにたどる） */
+  connectStatementLinks(source: LinkSource): void {
+    this.statementLinks = source;
+  }
+
+  lineLinks(id: string): LineLink[] {
+    const active = new Map<string, boolean>();
+    for (const l of this.statementLinks?.state.links ?? []) {
+      if (l.journalId !== id) continue;
+      active.set(l.journalLineId, active.get(l.journalLineId) === true || l.revokedAt === null);
+    }
+    return [...active].map(([lineId, isActive]) => ({ lineId, active: isActive }));
   }
 
   correctionChains(rootIds: readonly string[]): JournalChainRef[] {
